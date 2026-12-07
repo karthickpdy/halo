@@ -1,0 +1,4 @@
+# Cricsheet downloads (ODC-By), fetched by script, not committed
+data/cricsheet/
+runs/
+__pycache__/
