@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Captain's call: T20 simulator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <h1>Captain's call</h1>
+    <p id="subtitle">Replay a real IPL final and make the captain's decisions.</p>
+  </div>
+  <button id="newBtn" class="ghost" hidden>New match</button>
+</header>
+
+<main>
+  <section id="setup" class="setup" aria-labelledby="setupTitle">
+    <h2 id="setupTitle">Pick a final</h2>
+    <div id="presetList" class="presets" role="radiogroup" aria-label="Matches"></div>
+    <div class="setup-row">
+      <fieldset>
+        <legend>You captain</legend>
+        <div id="sideChoice" class="segmented"></div>
+      </fieldset>
+      <fieldset>
+        <legend>The other captain</legend>
+        <div class="segmented">
+          <label><input type="radio" name="opp" value="ai" checked><span>AI captain</span></label>
+          <label><input type="radio" name="opp" value="real"><span>Real match decisions</span></label>
+        </div>
+      </fieldset>
+      <label class="seed">Seed <input id="seed" inputmode="numeric" placeholder="random"></label>
+    </div>
+    <button id="startBtn" class="primary">Start match</button>
+    <p class="fineprint">Ball-by-ball data from Cricsheet (ODC-By). Player ratings use only matches played before the final.</p>
+  </section>
+
+  <section id="game" hidden>
+    <div id="board" class="board">
+      <div class="board-main">
+        <div class="team-name" id="bTeam"></div>
+        <div class="score"><span id="bRuns">0</span><span class="slash">/</span><span id="bWkts">0</span></div>
+        <div class="overs"><span id="bOvers">0.0</span> overs</div>
+      </div>
+      <div class="board-mid">
+        <div id="bChase" class="chase"></div>
+        <div class="thisover" id="thisOver" aria-label="This over"></div>
+        <div class="pair" id="bPair"></div>
+      </div>
+      <div class="board-prob">
+        <div class="prob-label"><span id="pA"></span><span id="pB"></span></div>
+        <div class="prob-bar" role="img" id="probBar"><div id="probFill"></div></div>
+        <div class="prob-caption">Win chance if both sides play on like a typical captain</div>
+      </div>
+    </div>
+
+    <div class="grid">
+      <section class="call" aria-live="polite">
+        <div id="callBox"></div>
+      </section>
+      <section class="charts">
+        <h3>Win chance</h3>
+        <svg id="wpChart" viewBox="0 0 400 150" role="img" aria-label="Win probability by over"></svg>
+        <h3>Runs per over</h3>
+        <svg id="manChart" viewBox="0 0 400 130" role="img" aria-label="Runs per over"></svg>
+      </section>
+      <section class="feed">
+        <h3>Commentary</h3>
+        <ol id="feed" reversed></ol>
+      </section>
+      <section class="cards">
+        <div class="tabs" role="tablist" id="tabs"></div>
+        <div id="cardBox"></div>
+      </section>
+    </div>
+  </section>
+</main>
+<div id="toast" role="status" hidden></div>
+<script src="/app.js"></script>
+</body>
+</html>

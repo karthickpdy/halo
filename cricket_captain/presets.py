@@ -50,7 +50,7 @@ def describe(rec):
     first, second = rec.innings[0], rec.innings[1]
     s = lambda n: cricsheet.TEAM_SHORT.get(n, n)
     margin = rec.outcome.get("by", {})
-    how = " ".join(f"{v} {k}" for k, v in margin.items())
+    how = " ".join(f"{v} {k[:-1] if v == 1 else k}" for k, v in margin.items())
     method = f" ({rec.outcome['method']})" if rec.outcome.get("method") else ""
     return (f"{s(first.team)} {first.runs}/{first.wickets}, {s(second.team)} {second.runs}/{second.wickets}"
             f". {s(rec.winner) if rec.winner else 'No result'} won by {how}{method}")
@@ -60,7 +60,8 @@ def preset_list():
     return [{"id": m.id, "title": m.title(), "date": m.date, "venue": m.venue,
              "result": describe(m), "showcase": m.id in SHOWCASE,
              "teams": [cricsheet.TEAM_SHORT.get(t, t) for t in (m.innings[0].team, m.innings[1].team)]}
-            for m in csk_finals()]
+            for m in sorted(csk_finals(), key=lambda m: (m.id not in SHOWCASE,
+                                                         SHOWCASE.index(m.id) if m.id in SHOWCASE else 0))]
 
 
 def build(match_id, seed=None):
