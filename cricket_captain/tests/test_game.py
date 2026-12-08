@@ -1,0 +1,129 @@
+"""Team selection, bowling plans, standing orders, mechanics and calibration."""
+
+import statistics
+import unittest
+
+from cricket_captain import game, mechanics as mx, squads
+from cricket_captain.engine import DefaultCaptain, Match, OrdersCaptain, Orders
+
+
+class Selection(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.lobby = game.Lobby("wc24-final", seed=1)
+        cls.sc = cls.lobby.scenario
+
+    def test_ai_xis_are_legal_for_every_pitch(self):
+        for pitch in squads.PITCHES:
+            for squad in (self.sc.human, self.sc.opponent):
+                xi = game.ai_pick_xi(squad, self.lobby.model, pitch)
+                self.assertEqual(squads.validate_xi(squad, xi), [], (pitch, squad.country, xi))
+
+    def test_turning_pitch_picks_more_spin(self):
+        def spinners(pitch):
+            xi = game.ai_pick_xi(self.sc.human, self.lobby.model, pitch)
+            return sum(self.sc.human.get(n).spinner for n in xi)
+        self.assertGreaterEqual(spinners("turning"), spinners("green"))
+
+    def test_auto_plan_is_legal(self):
+        for pitch in squads.PITCHES:
+            xi = game.ai_pick_xi(self.sc.human, self.lobby.model, pitch)
+            plan = game.auto_bowling_plan(self.sc.human, xi, self.lobby.model, pitch)
+            self.assertEqual(sorted(plan), list(range(20)))
+            self.assertEqual(game.plan_conflicts(plan, {}, 4, None, 0, 20), set())
+
+    def test_replan_repairs_conflicts(self):
+        xi = self.sc.real_xi["India"]
+        used = {"JJ Bumrah": 2, "AR Patel": 2}
+        broken = {o: "JJ Bumrah" for o in range(6, 20)}
+        plan = game.auto_bowling_plan(self.sc.human, xi, self.lobby.model, "slow", 20, 6, used, "AR Patel", keep=broken)
+        self.assertEqual(game.plan_conflicts(plan, used, 4, "AR Patel", 6, 20), set())
+        self.assertEqual(sorted(plan), list(range(6, 20)))
+
+    def test_short_names_are_unique(self):
+        for squad in (squads.INDIA_2024, squads.SOUTH_AFRICA_2024):
+            shorts = [p.short for p in squad.players]
+            self.assertEqual(len(shorts), len(set(shorts)))
+
+
+class Mechanics(unittest.TestCase):
+    def test_form_is_mean_neutral(self):
+        import math
+        import random
+        rng = random.Random(0)
+        n = 20000
+        acc = [0.0] * 8
+        for _ in range(n):
+            k = mx.form_knob(math.exp(rng.gauss(0, mx.FORM_SD)), math.exp(rng.gauss(0, mx.FORM_SD)))
+            for i in range(8):
+                acc[i] += k[i] / n
+        for v in acc:
+            self.assertAlmostEqual(v, 1.0, delta=0.03)
+
+    def test_defaults_are_neutral(self):
+        knobs = mx.modifiers(aggression="balanced", plan="mix", field="balanced", bowl_style=None, bat_hand="R",
+                             pitch="slow", phase=1, innings=0, dew="none", bat_form=None, bowl_form=None)
+        base = (0.3, 0.4, 0.05, 0.01, 0.1, 0.05, 0.05, 0.04)
+        self.assertEqual(tuple(round(x, 9) for x in mx.combine(base, knobs)), tuple(round(x, 9) for x in base))
+
+    def test_matchups(self):
+        self.assertIn("bowler", mx.matchup_text("slo", "R"))
+        self.assertIn("batter", mx.matchup_text("slo", "L"))
+        self.assertEqual(mx.matchup_text("pace_r", "L"), "neutral")
+
+
+class Play(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.lobby = game.Lobby("wc24-final", seed=3)
+        cls.sc = cls.lobby.scenario
+
+    def teams(self):
+        return (game.make_team(self.sc.human, self.sc.real_xi["India"]),
+                game.make_team(self.sc.opponent, self.sc.real_xi["South Africa"]))
+
+    def test_scoring_is_calibrated_to_the_tournament(self):
+        # Real full-member matches at the 2024 World Cup averaged 145 in the first innings.
+        ind, sa = self.teams()
+        runs = []
+        for i in range(150):
+            m = Match(self.lobby.model, ind if i % 2 else sa, sa if i % 2 else ind, seed=f"t:{i}")
+            m.play({"IND": DefaultCaptain(), "SA": DefaultCaptain()})
+            runs.append(m.innings[0].runs)
+        self.assertTrue(125 <= statistics.mean(runs) <= 165, statistics.mean(runs))
+
+    def test_orders_are_followed_and_illegal_plans_fall_back(self):
+        ind, sa = self.teams()
+        orders = {"IND": Orders(order=list(ind.players), bowling_plan={0: "JJ Bumrah", 1: "JJ Bumrah"},
+                                plan={"JJ Bumrah": "short"})}
+        m = Match(self.lobby.model, sa, ind, seed="o", orders=orders)
+        cap = OrdersCaptain("IND")
+        m.play({"IND": cap, "SA": DefaultCaptain()}, stop_at_over_end=True)
+        self.assertEqual(m.innings[0].overs_log[0]["bowler"], "JJ Bumrah")
+        m.play({"IND": cap, "SA": DefaultCaptain()}, stop_at_over_end=True)
+        self.assertNotEqual(m.innings[0].overs_log[1]["bowler"], "JJ Bumrah")
+        self.assertEqual(cap.fallbacks[0][2], "JJ Bumrah")
+
+    def test_captains_cannot_see_hidden_form(self):
+        ind, sa = self.teams()
+        m = Match(self.lobby.model, ind, sa, seed="f")
+        m.form["JJ Bumrah"] = (1.0, 3.0)
+        a = m.ball_probs("Q de Kock", "JJ Bumrah", visible=True)
+        b = m.ball_probs("Q de Kock", "JJ Bumrah")
+        self.assertNotEqual(a, b)
+        m2 = Match(self.lobby.model, ind, sa, seed="f", form=False)
+        self.assertEqual(a, m2.ball_probs("Q de Kock", "JJ Bumrah", visible=True))
+
+    def test_mid_over_command_changes_the_next_ball(self):
+        ind, sa = self.teams()
+        m = Match(self.lobby.model, ind, sa, seed="c")
+        m.play({"IND": DefaultCaptain(), "SA": DefaultCaptain()}, max_balls=2)
+        striker = m.inn.striker
+        m.command("IND", aggression={striker: "block"})
+        self.assertEqual(m.inn.aggression[striker], "block")
+        with self.assertRaises(ValueError):
+            m.command("SA", aggression={striker: "attack"})
+
+
+if __name__ == "__main__":
+    unittest.main()

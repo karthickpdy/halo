@@ -1,8 +1,9 @@
-"""Drive whole matches through the HTTP API, as the browser does."""
+"""Drive the web game through its HTTP API, as the browser does."""
 
 import json
 import threading
 import unittest
+import urllib.error
 import urllib.request
 
 from cricket_captain import server
@@ -28,47 +29,74 @@ class Api(unittest.TestCase):
         except urllib.error.HTTPError as e:
             return e.code, json.load(e)
 
-    def test_human_plays_a_full_match(self):
-        code, s = self.post("/api/new", {"preset": "1254117", "human": "CSK", "seed": 3})
-        self.assertEqual(code, 200)
-        self.assertEqual(s["pending"]["kind"], "batting")
-        decisions = 0
-        while not s["result"]:
-            p = s["pending"]
-            if p["kind"] == "batting":
-                action = {"kind": "decide", "intent": "attack"}
-            elif p["kind"] == "bowling":
-                ok = [b["name"] for b in p["bowlers"] if b["allowed"]]
-                action = {"kind": "decide", "bowler": ok[0], "field": "defensive"}
-            else:
-                action = {"kind": "decide", "batter": p["batters"][-1]["name"]}
-            code, s = self.post("/api/act", {"id": s["id"], "action": action, "since": 10**6})
-            self.assertEqual(code, 200, s)
-            decisions += 1
-        self.assertGreater(decisions, 30)
-        self.assertIn(s["winner"], ("CSK", "KKR", "tie"))
-        self.assertTrue(0 <= s["winprob"][-1]["p"] <= 1)
+    def start(self, seed, call="heads", choice="bat"):
+        code, lb = self.post("/api/lobby", {"seed": seed})
+        self.assertEqual(code, 200, lb)
+        code, toss = self.post("/api/toss", {"lobby": lb["lobby"], "xi": lb["real_xi"], "call": call})
+        self.assertEqual(code, 200, toss)
+        self.assertEqual(len(toss["their_xi"]), 11)
+        code, s = self.post("/api/start", {"lobby": lb["lobby"], "choice": choice if toss["won"] else None})
+        self.assertEqual(code, 200, s)
+        return lb, s
 
-    def test_illegal_bowler_is_a_400(self):
-        code, s = self.post("/api/new", {"preset": "1254117", "human": "KKR", "seed": 1})
-        bowler = next(b["name"] for b in s["pending"]["bowlers"] if b["allowed"])
-        code, s = self.post("/api/act", {"id": s["id"], "action": {"kind": "decide", "bowler": bowler}})
-        self.assertEqual(code, 200)
-        code, s = self.post("/api/act", {"id": s["id"], "action": {"kind": "decide", "bowler": bowler}})
+    def test_team_sheet_rules(self):
+        code, lb = self.post("/api/lobby", {"seed": 1})
+        self.assertEqual(len(lb["you"]["players"]), 15)
+        self.assertEqual(len(lb["them"]["players"]), 15)
+        no_keeper = [n for n in lb["real_xi"] if n != "RR Pant"] + ["YBK Jaiswal"]
+        code, err = self.post("/api/toss", {"lobby": lb["lobby"], "xi": no_keeper, "call": "heads"})
         self.assertEqual(code, 400)
-        self.assertIn("bowled the last over", s["error"])
+        self.assertIn("wicketkeeper", err["error"])
+        code, err = self.post("/api/toss", {"lobby": lb["lobby"], "xi": lb["real_xi"][:10], "call": "heads"})
+        self.assertEqual(code, 400)
 
-    def test_watch_mode_finishes(self):
-        code, s = self.post("/api/new", {"preset": "1370353", "human": "none", "seed": 2})
-        self.assertIsNone(s["pending"])
-        code, s = self.post("/api/act", {"id": s["id"], "action": {"kind": "over"}})
-        self.assertEqual(s["innings"][0]["legal"], 6)
-        code, s = self.post("/api/act", {"id": s["id"], "action": {"kind": "finish"}})
+    def test_full_match_with_orders_and_report(self):
+        lb, s = self.start(seed=4)
+        gid = s["id"]
+        changed = False
+        for _ in range(400):
+            if s["result"]:
+                break
+            if s["call"]:
+                opt = s["call"]["options"][-1]
+                code, s = self.post("/api/pick", {"id": gid, "batter": opt["name"], "aggression": "attack"})
+                self.assertEqual(code, 200, s)
+                continue
+            live = s["live"]
+            if live and not changed:
+                if live["human_batting"]:
+                    b = live["crease"][0]["name"]
+                    code, s = self.post("/api/orders", {"id": gid, "aggression": {b: "hit_out"}})
+                    self.assertEqual(code, 200, s)
+                    self.assertEqual(s["live"]["crease"][0]["aggression"], "hit_out")
+                else:
+                    ok = [r["name"] for r in live["roster"] if not r["status"]]
+                    code, s = self.post("/api/orders", {"id": gid, "bowling_plan": {str(live["next_over"]): ok[0]},
+                                                        "plan": {ok[0]: "short"}})
+                    self.assertEqual(code, 200, s)
+                    self.assertEqual(s["live"]["planned"], ok[0])
+                changed = True
+            code, s = self.post("/api/play", {"id": gid, "until": "over"})
+            self.assertEqual(code, 200, s)
         self.assertIsNotNone(s["result"])
-        self.assertEqual(s["innings"][1]["overs_limit"], 15)
+        self.assertIn(s["winner"], ("IND", "SA", "tie"))
+        code, r = self.post("/api/report", {"id": gid})
+        self.assertEqual(code, 200, r)
+        self.assertGreater(r["n_calls"], 10)
+        for c in r["calls"]:
+            self.assertGreaterEqual(c["cost"], 0)
+
+    def test_bad_orders_are_400(self):
+        lb, s = self.start(seed=2)
+        code, err = self.post("/api/orders", {"id": s["id"], "bowling_plan": {"5": "RG Sharma"}})
+        self.assertEqual(code, 400)
+        code, err = self.post("/api/orders", {"id": s["id"], "order": ["RG Sharma"]})
+        self.assertEqual(code, 400)
+        code, err = self.post("/api/pick", {"id": s["id"], "batter": "RR Pant"})
+        self.assertEqual(code, 400)
 
     def test_unknown_game(self):
-        code, s = self.post("/api/act", {"id": "nope", "action": {"kind": "over"}})
+        code, s = self.post("/api/play", {"id": "nope"})
         self.assertEqual(code, 404)
 
 

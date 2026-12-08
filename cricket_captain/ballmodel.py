@@ -4,15 +4,18 @@ One delivery has two stages:
   1. extras: wide or no-ball, driven by the bowler (shrunk to the league rate);
   2. a legal-ball outcome in LEGAL = 0, 1, 2, 3, 4, 6, W, bye.
 
-    P(legal outcome k) ∝ league[phase][k] × position[k] × settle[k]
-                         × batter[k] × bowler[k] × intent[k] × field[k]
+    P(legal outcome k) ∝ league[innings][phase][k] × position[k] × settle[k]
+                         × batter[k] × bowler[k] × (game knobs)
 
 Each factor is an observed/expected ratio against everything before it, with
 empirical-Bayes shrinkage: a player with few balls stays close to 1 (a batter
 falls back to their batting-position average, so tailenders bat like tailenders).
+League rates are per competition, season, innings and phase, so a player's
+rating is relative to the cricket they played (IPL or T20I, and the era).
 
-Intent and field are NOT in the data. They are hand-set knobs relative to
-"what a typical IPL side does in this phase"; normal/balanced = 1.
+Game knobs (aggression, plans, matchups, conditions, form) are NOT in the data:
+see mechanics.py. This module also keeps the older four-level intent knobs used
+by the IPL prototype.
 """
 
 import bisect
@@ -110,13 +113,19 @@ def observations(matches):
                     phase_extras[ph][idx] += 1
                     continue
                 obs.append(Obs(ph, b.batter, b.bowler, pos_bucket(order[b.batter]),
-                               settle_bucket(faced[b.batter]), legal_outcome(b), (m.season, inn_idx, ph)))
+                               settle_bucket(faced[b.batter]), legal_outcome(b), (m.competition, m.season, inn_idx, ph)))
                 faced[b.batter] += 1
                 if b.wicket_kind in DISMISSALS:
                     kinds[b.wicket_kind] += 1
                     if b.wicket_kind == "stumped" and b.fielder:
                         keepers[b.fielder] += 1
     return obs, extras, phase_extras, kinds, keepers
+
+
+def env_fallback(env, innings, phase):
+    """Average of all environments for one innings and phase (used if the chosen one is empty)."""
+    rows = [v for (comp, season, i, ph), v in env.items() if i == innings and ph == phase]
+    return tuple(_normalize([sum(r[k] for r in rows) for k in range(K)]))
 
 
 def _normalize(v):
@@ -159,7 +168,10 @@ ONES = (1.0,) * K
 class BallModel:
     """Player cards and outcome probabilities from matches before `before`."""
 
-    def __init__(self, matches, before=None, years=WINDOW_YEARS):
+    def __init__(self, matches, before=None, years=WINDOW_YEARS, env_matches=None):
+        """env_matches: the matches whose scoring level the simulation plays at
+        (e.g. the tournament so far). Default: the latest season of the latest
+        competition in the window."""
         before = before or "9999-12-31"
         start = (dt.date.fromisoformat(before) - dt.timedelta(days=365 * years)).isoformat() \
             if before != "9999-12-31" else "0000-00-00"
@@ -177,17 +189,25 @@ class BallModel:
         for o in obs:
             env_counts[o.env][o.k] += 1
         env = {key: tuple(_normalize(c)) for key, c in env_counts.items()}
-        seasons = sorted({m.season for m in window}, key=lambda s: max(m.date for m in window if m.season == s))
-        current = [seasons[-1]]
-        if sum(m.season == seasons[-1] for m in window) < MIN_SEASON_MATCHES and len(seasons) > 1:
-            current.append(seasons[-2])
+        if env_matches:
+            current = None
+            env_obs = observations([m for m in env_matches if m.date < before])[0]
+            self.environment = f"{len(env_matches)} matches given"
+        else:
+            comp = window[-1].competition
+            same = [m for m in window if m.competition == comp]
+            seasons = sorted({m.season for m in same}, key=lambda s: max(m.date for m in same if m.season == s))
+            current = [seasons[-1]]
+            if sum(m.season == seasons[-1] for m in same) < MIN_SEASON_MATCHES and len(seasons) > 1:
+                current.append(seasons[-2])
+            env_obs = [o for o in obs if o.env[0] == comp and o.env[1] in current]
+            self.environment = f"{comp} {', '.join(current)}"
         self.environment_seasons = current
         counts = [[[0.0] * K for _ in range(3)] for _ in range(2)]
-        for (season, inn_idx, ph), c in env_counts.items():
-            if season in current:
-                for k in range(K):
-                    counts[inn_idx][ph][k] += c[k]
-        self.league = [[tuple(_normalize(c)) for c in by_phase] for by_phase in counts]
+        for o in env_obs:
+            counts[o.env[2]][o.phase][o.k] += 1
+        self.league = [[tuple(_normalize(c)) if sum(c) else env_fallback(env, i, ph)
+                        for ph, c in enumerate(by_phase)] for i, by_phase in enumerate(counts)]
 
         # Position and settling-in effects differ by phase (new batters swing at once at the death).
         self.pos = _fit_factor(obs, lambda o: (o.phase, o.pos), lambda o: env[o.env], 0)
@@ -226,8 +246,23 @@ class BallModel:
             pos_count[o.batter][o.pos] += 1
         self.usual_pos = {n: max(range(len(c)), key=c.__getitem__) for n, c in pos_count.items()}
         self._cache = {}
+        self._base = {}
 
     # ---------- probabilities ----------
+
+    def base_probs(self, batter, bowler, innings, phase, position, balls_faced):
+        """Fitted legal-ball probabilities with no game knobs (cached)."""
+        key = (batter, bowler, innings, phase, pos_bucket(position), settle_bucket(balls_faced))
+        p = self._base.get(key)
+        if p is None:
+            p = tuple(_normalize(_mul(self.league[innings][phase], self.pos.get((phase, key[4]), ONES),
+                                      self.settle.get((phase, key[5]), ONES),
+                                      self.bat.get(batter, ONES), self.bowl.get(bowler, ONES))))
+            self._base[key] = p
+        return p
+
+    def run_out_share(self):
+        return dict(self.wicket_kinds).get("run out", 0.07)
 
     def legal_probs(self, batter, bowler, innings, phase, position, balls_faced,
                     intent="normal", field="balanced", free_hit=False):

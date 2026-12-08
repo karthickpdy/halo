@@ -3,44 +3,90 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Captain's call: T20 simulator</title>
+<title>Captain's call</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
 <header class="top">
   <div class="brand">
     <h1>Captain's call</h1>
-    <p id="subtitle">Replay a real IPL final and make the captain's decisions.</p>
+    <p id="subtitle">Pick the team, win the toss, run the match.</p>
   </div>
   <button id="newBtn" class="ghost" hidden>New match</button>
 </header>
 
 <main>
-  <section id="setup" class="setup" aria-labelledby="setupTitle">
-    <h2 id="setupTitle">Pick a final</h2>
-    <div id="presetList" class="presets" role="radiogroup" aria-label="Matches"></div>
-    <div class="setup-row">
+  <!-- 1. Home -->
+  <section id="home" class="screen">
+    <div id="scenarioCard" class="scenario"></div>
+    <div class="home-row">
       <fieldset>
-        <legend>You captain</legend>
-        <div id="sideChoice" class="segmented"></div>
-      </fieldset>
-      <fieldset>
-        <legend>The other captain</legend>
+        <legend>Conditions</legend>
         <div class="segmented">
-          <label><input type="radio" name="opp" value="ai" checked><span>AI captain</span></label>
-          <label><input type="radio" name="opp" value="real"><span>Real match decisions</span></label>
+          <label><input type="radio" name="cond" value="real" checked><span>As on the day</span></label>
+          <label><input type="radio" name="cond" value="random"><span>Random pitch and dew</span></label>
         </div>
       </fieldset>
-      <label class="seed">Seed <input id="seed" inputmode="numeric" placeholder="random"></label>
+      <details class="adv"><summary>Replay a match</summary>
+        <label>Seed <input id="seed" inputmode="numeric" placeholder="random"></label>
+        <p class="hint">The same seed gives the same toss, form and dice.</p>
+      </details>
     </div>
-    <button id="startBtn" class="primary">Start match</button>
-    <p class="fineprint">Ball-by-ball data from Cricsheet (ODC-By). Player ratings use only matches played before the final.</p>
+    <button id="toSheet" class="primary">Pick your XI</button>
+    <p class="fineprint">Player ratings come from Cricsheet ball-by-ball data (ODC-By), using only matches before the final. Batting hands, bowling styles and the game's tactics are hand-set.</p>
   </section>
 
-  <section id="game" hidden>
+  <!-- 2. Team sheet -->
+  <section id="sheet" class="screen" hidden>
+    <div id="condBar" class="cond-bar"></div>
+    <div class="sheet-grid">
+      <div>
+        <div class="sheet-head">
+          <h2>Your XI and batting order</h2>
+          <div class="sheet-actions">
+            <button class="ghost small" id="useSuggested">Suggest an XI</button>
+            <button class="ghost small" id="useReal">Use the real XI</button>
+          </div>
+        </div>
+        <ol id="xiList" class="xi"></ol>
+        <div id="balance" class="balance"></div>
+      </div>
+      <aside>
+        <h2>Bench</h2>
+        <p class="hint" id="benchHint">Tap a player to bring them in. With 11 picked, select someone in your XI first to swap.</p>
+        <ul id="bench" class="bench"></ul>
+        <details class="opp">
+          <summary id="oppSummary">South Africa's squad</summary>
+          <p class="hint">They pick 11 of these 15. You see their XI at the toss.</p>
+          <ul id="oppList" class="opp-list"></ul>
+        </details>
+      </aside>
+    </div>
+    <div class="bar-bottom">
+      <p id="sheetProblem" class="problem" role="status"></p>
+      <button id="toToss" class="primary">Go to the toss</button>
+    </div>
+  </section>
+
+  <!-- 3. Toss -->
+  <section id="toss" class="screen" hidden>
+    <div class="toss-box">
+      <div id="coin" class="coin" aria-hidden="true"><span>?</span></div>
+      <h2 id="tossTitle">Call the toss</h2>
+      <p id="tossText" class="hint">Your captain walks out with theirs.</p>
+      <div id="tossActions" class="toss-actions">
+        <button class="primary" data-call="heads">Heads</button>
+        <button class="primary" data-call="tails">Tails</button>
+      </div>
+      <div id="theirXi" class="their-xi" hidden></div>
+    </div>
+  </section>
+
+  <!-- 4. Match -->
+  <section id="match" class="screen" hidden>
     <div id="board" class="board">
       <div class="board-main">
         <div class="team-name" id="bTeam"></div>
@@ -53,25 +99,36 @@
         <div class="pair" id="bPair"></div>
       </div>
       <div class="board-prob">
-        <div class="prob-label"><span id="pA"></span><span id="pB"></span></div>
-        <div class="prob-bar" role="img" id="probBar"><div id="probFill"></div></div>
-        <div class="prob-caption">Win chance if both sides play on like a typical captain</div>
+        <div class="prob-label"><span>Your win chance</span><b id="pYou"></b></div>
+        <div class="prob-bar" id="probBar" role="img"><div id="probFill"></div></div>
+        <div class="prob-caption" id="probCaption"></div>
       </div>
     </div>
 
+    <div class="playback" role="toolbar" aria-label="Playback">
+      <button id="playBtn" class="primary play" aria-keyshortcuts="Space">Play</button>
+      <div class="segmented speed" role="radiogroup" aria-label="Speed">
+        <label><input type="radio" name="speed" value="1" checked><span>1×</span></label>
+        <label><input type="radio" name="speed" value="2"><span>2×</span></label>
+        <label><input type="radio" name="speed" value="4"><span>4×</span></label>
+      </div>
+      <button id="overBtn" class="ghost">Play this over</button>
+      <button id="callBtn" class="ghost">Skip to my next call</button>
+      <span class="keys">Space play or pause. Keys 1 to 5 set the striker's aggression</span>
+    </div>
+
     <div class="grid">
-      <section class="call" aria-live="polite">
-        <div id="callBox"></div>
+      <section class="controls" aria-live="polite">
+        <div id="callBox" hidden></div>
+        <div id="controlBox"></div>
       </section>
-      <section class="charts">
+      <section class="side">
         <h3>Win chance</h3>
-        <svg id="wpChart" viewBox="0 0 400 150" role="img" aria-label="Win probability by over"></svg>
-        <h3>Runs per over</h3>
-        <svg id="manChart" viewBox="0 0 400 130" role="img" aria-label="Runs per over"></svg>
-      </section>
-      <section class="feed">
+        <svg id="wpChart" viewBox="0 0 400 140" role="img" aria-label="Your win chance by over"></svg>
         <h3>Commentary</h3>
-        <ol id="feed" reversed></ol>
+        <ol id="feed"></ol>
+        <h3>Runs per over</h3>
+        <svg id="manChart" viewBox="0 0 400 120" role="img" aria-label="Runs per over"></svg>
       </section>
       <section class="cards">
         <div class="tabs" role="tablist" id="tabs"></div>
@@ -80,6 +137,8 @@
     </div>
   </section>
 </main>
+
+<div id="overlay" class="overlay" hidden><div class="overlay-box" id="overlayBox" role="dialog" aria-modal="true"></div></div>
 <div id="toast" role="status" hidden></div>
 <script src="/app.js"></script>
 </body>

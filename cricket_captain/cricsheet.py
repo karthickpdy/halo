@@ -1,7 +1,7 @@
-"""Load Cricsheet IPL ball-by-ball JSON into compact records.
+"""Load Cricsheet ball-by-ball JSON (IPL and men's T20 internationals).
 
 Data: https://cricsheet.org (Open Data Commons Attribution License, ODC-By).
-`fetch()` downloads the IPL archive once into data/cricsheet/ipl_json/.
+`fetch(source)` downloads an archive once into data/cricsheet/<source>_json/.
 """
 
 import io
@@ -16,9 +16,13 @@ from typing import NamedTuple, Optional
 
 HERE = pathlib.Path(__file__).resolve().parent
 DATA = HERE / "data" / "cricsheet"
-JSON_DIR = DATA / "ipl_json"
-CACHE = DATA / "matches.pkl"
-URL = "https://cricsheet.org/downloads/ipl_json.zip"
+SOURCES = {   # source -> (archive URL, folder, competition label)
+    "ipl": ("https://cricsheet.org/downloads/ipl_json.zip", "ipl_json", "IPL"),
+    "t20i": ("https://cricsheet.org/downloads/t20s_male_json.zip", "t20s_json", "T20I"),
+}
+# T20Is between these sides only: associate cricket plays at a different level.
+FULL_MEMBERS = {"India", "Australia", "England", "Pakistan", "South Africa", "New Zealand",
+                "West Indies", "Sri Lanka", "Bangladesh", "Afghanistan", "Ireland", "Zimbabwe"}
 
 TEAM_SHORT = {
     "Chennai Super Kings": "CSK", "Mumbai Indians": "MI", "Kolkata Knight Riders": "KKR",
@@ -28,6 +32,9 @@ TEAM_SHORT = {
     "Gujarat Titans": "GT", "Lucknow Super Giants": "LSG", "Deccan Chargers": "DCH",
     "Pune Warriors": "PWI", "Rising Pune Supergiant": "RPS", "Rising Pune Supergiants": "RPS",
     "Gujarat Lions": "GL", "Kochi Tuskers Kerala": "KTK",
+    "India": "IND", "South Africa": "SA", "Australia": "AUS", "England": "ENG", "Pakistan": "PAK",
+    "New Zealand": "NZ", "West Indies": "WI", "Sri Lanka": "SL", "Bangladesh": "BAN",
+    "Afghanistan": "AFG", "Ireland": "IRE", "Zimbabwe": "ZIM",
 }
 
 
@@ -89,6 +96,8 @@ class Match:
     toss: dict
     outcome: dict
     overs: int
+    competition: str = "IPL"
+    event: str = ""
     innings: list = field(default_factory=list)
 
     @property
@@ -97,16 +106,18 @@ class Match:
 
     def title(self):
         a, b = (TEAM_SHORT.get(t, t) for t in self.teams)
-        return f"IPL {self.date[:4]} {self.stage or 'match'}: {a} v {b}"
+        name = "IPL" if self.competition == "IPL" else (self.event or "T20I")
+        return f"{name} {self.date[:4]} {self.stage or 'match'}: {a} v {b}"
 
 
-def parse_match(match_id, raw):
+def parse_match(match_id, raw, competition="IPL"):
     info = raw["info"]
     m = Match(
         id=match_id, date=info["dates"][0], season=str(info.get("season")),
         venue=info.get("venue", ""), stage=info.get("event", {}).get("stage", ""),
         teams=list(info["teams"]), players=info.get("players", {}), toss=info.get("toss", {}),
         outcome=info.get("outcome", {}), overs=int(info.get("overs", 20)),
+        competition=competition, event=info.get("event", {}).get("name", ""),
     )
     for inn in raw.get("innings", []):
         if inn.get("super_over"):
@@ -138,32 +149,50 @@ def _ssl_context():
     return ctx
 
 
-def fetch(force=False):
-    """Download and unpack the Cricsheet IPL archive (about 5 MB)."""
-    if JSON_DIR.exists() and any(JSON_DIR.glob("*.json")) and not force:
-        return JSON_DIR
-    JSON_DIR.mkdir(parents=True, exist_ok=True)
-    with urllib.request.urlopen(URL, context=_ssl_context(), timeout=120) as r:
+def fetch(source="ipl", force=False):
+    """Download and unpack a Cricsheet archive."""
+    url, folder, _ = SOURCES[source]
+    out = DATA / folder
+    if out.exists() and any(out.glob("*.json")) and not force:
+        return out
+    out.mkdir(parents=True, exist_ok=True)
+    with urllib.request.urlopen(url, context=_ssl_context(), timeout=300) as r:
         payload = r.read()
     with zipfile.ZipFile(io.BytesIO(payload)) as z:
         for name in z.namelist():
-            safe = pathlib.PurePosixPath(name).name  # never write outside JSON_DIR
+            safe = pathlib.PurePosixPath(name).name  # never write outside the folder
             if safe and (safe.endswith(".json") or safe.endswith(".txt")):
-                (JSON_DIR / safe).write_bytes(z.read(name))
-    return JSON_DIR
+                (out / safe).write_bytes(z.read(name))
+    return out
 
 
-def load_matches(refresh=False):
-    """All IPL matches, oldest first. Parsed once, then cached."""
-    if CACHE.exists() and not refresh:
-        with CACHE.open("rb") as f:
+def load_matches(source="ipl", refresh=False):
+    """All matches of one source, oldest first. Parsed once, then cached."""
+    cache = DATA / f"{source}.pkl"
+    if cache.exists() and not refresh:
+        with cache.open("rb") as f:
             return pickle.load(f)
-    fetch()
-    matches = [parse_match(p.stem, json.loads(p.read_text())) for p in JSON_DIR.glob("*.json")]
+    folder = fetch(source)
+    label = SOURCES[source][2]
+    matches = []
+    for p in folder.glob("*.json"):
+        raw = json.loads(p.read_text())
+        info = raw["info"]
+        if info.get("gender", "male") != "male" or info.get("match_type") not in (None, "T20", "IT20"):
+            continue
+        if label == "T20I" and not set(info.get("teams", [])) <= FULL_MEMBERS:
+            continue
+        matches.append(parse_match(p.stem, raw, label))
     matches.sort(key=lambda m: (m.date, m.id))
-    with CACHE.open("wb") as f:
+    with cache.open("wb") as f:
         pickle.dump(matches, f)
     return matches
+
+
+def load_all(refresh=False):
+    """IPL and full-member T20Is together, oldest first."""
+    out = load_matches("ipl", refresh) + load_matches("t20i", refresh)
+    return sorted(out, key=lambda m: (m.date, m.id))
 
 
 def find(matches, match_id):

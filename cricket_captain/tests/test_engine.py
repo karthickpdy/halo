@@ -107,7 +107,7 @@ class Rules(unittest.TestCase):
         with self.assertRaises(ValueError):
             match.decide("bowling", bowler="DL Chahar", field="attacking")   # CSK bat first
         match.decide("bowling", bowler="Shakib Al Hasan", field="attacking")
-        match.decide("batting", intent="normal")
+        match.decide("batting", aggression={})
         while match.inn.legal < 6:
             if match.decision():
                 caps[match.decision()[1]].decide(match, match.decision()[0])
@@ -120,7 +120,7 @@ class Rules(unittest.TestCase):
         with self.assertRaises(ValueError):
             match.decide("bowling", bowler="MS Dhoni", field="balanced")   # opponent player
         with self.assertRaises(ValueError):
-            match.decide("batting", intent="normal")                       # wrong order
+            match.decide("batting", aggression={})                         # wrong order
 
     def test_same_seed_same_match(self):
         a, ca = self.new_match(7)

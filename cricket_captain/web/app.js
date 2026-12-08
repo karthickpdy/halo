@@ -2,16 +2,24 @@
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const INTENT_NAME = { defend: "Defend", normal: "Normal", attack: "Attack", all_out: "All out" };
-const FIELD_NAME = { attacking: "Attacking", balanced: "Balanced", defensive: "Defensive" };
+const NAME = {
+  block: "Block", rotate: "Rotate", balanced: "Balanced", attack: "Attack", hit_out: "Hit out",
+  stumps: "Stumps", wide: "Wide line", short: "Short", mix: "Mix",
+  attacking: "Attacking", defensive: "Defensive",
+  opener: "Opener", anchor: "Anchor", floater: "Floater", finisher: "Finisher", tail: "Tail",
+};
+const LEVELS = ["block", "rotate", "balanced", "attack", "hit_out"];
+const STYLE_SHORT = { pace_r: "RA pace", pace_l: "LA pace", off: "Off-spin", leg: "Leg-spin", slo: "LA orthodox", lwr: "LA wrist" };
+const DELAY = { 1: 1300, 2: 600, 4: 220 };
 
-let presets = [];
-let chosen = null;
-let state = null;
-let events = [];
-let busy = false;
-let tab = 0;
-let pick = { bowler: null, field: null };
+const S = {
+  setup: null, xi: [], roles: {}, sel: null,
+  game: null, events: [], nNotices: 0,
+  playing: false, speed: 1, busy: false, chain: Promise.resolve(),
+  callPick: null, callLevel: null, callTimer: null, tab: null, tabPicked: false,
+};
+
+// ---------- plumbing ----------
 
 async function api(path, body) {
   const res = await fetch(path, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {});
@@ -19,353 +27,617 @@ async function api(path, body) {
   if (!res.ok) throw new Error(data.error || `request failed (${res.status})`);
   return data;
 }
-
-function toast(msg) {
+function serial(fn) {           // one request at a time, in order
+  const run = S.chain.then(fn, fn);
+  S.chain = run.catch(() => {});
+  return run;
+}
+function toast(msg, error = false) {
   const t = $("toast");
   t.textContent = msg;
+  t.className = error ? "error" : "";
   t.hidden = false;
   clearTimeout(toast.timer);
-  toast.timer = setTimeout(() => (t.hidden = true), 4000);
+  toast.timer = setTimeout(() => (t.hidden = true), error ? 5000 : 3500);
 }
-
-// ---------- setup ----------
-
-async function loadPresets() {
-  presets = await api("/api/presets");
-  const list = $("presetList");
-  list.innerHTML = presets.map((p) => `
-    <button class="preset" role="radio" aria-checked="false" data-id="${p.id}">
-      <strong>${esc(p.title)}</strong>
-      <span>${esc(p.result)}</span>
-      ${p.showcase ? '<span class="star"> Showcase</span>' : ""}
-    </button>`).join("");
-  list.querySelectorAll(".preset").forEach((b) => b.addEventListener("click", () => choosePreset(b.dataset.id)));
-  choosePreset((presets.find((p) => p.showcase) || presets[0]).id);
+function show(id) {
+  for (const s of ["home", "sheet", "toss", "match"]) $(s).hidden = s !== id;
+  $("newBtn").hidden = id === "home";
+  window.scrollTo(0, 0);
 }
-
-function choosePreset(id) {
-  chosen = presets.find((p) => p.id === id);
-  document.querySelectorAll(".preset").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.id === id)));
-  const sides = [...chosen.teams.map((t) => [t, t]), ["none", "Neither: watch"]];
-  const prefer = chosen.teams.includes("CSK") ? "CSK" : chosen.teams[0];
-  $("sideChoice").innerHTML = sides.map(([v, label]) =>
-    `<label><input type="radio" name="side" value="${v}" ${v === prefer ? "checked" : ""}><span>${esc(label)}</span></label>`).join("");
-}
-
-async function start() {
-  const human = document.querySelector('input[name="side"]:checked').value;
-  const opponent = document.querySelector('input[name="opp"]:checked').value;
-  busy = true;
-  $("startBtn").disabled = true;
-  try {
-    const s = await api("/api/new", { preset: chosen.id, human, opponent, seed: $("seed").value.trim() });
-    events = [];
-    tab = 0;
-    $("setup").hidden = true;
-    $("game").hidden = false;
-    $("newBtn").hidden = false;
-    $("subtitle").textContent = `${s.title}, ${s.venue}. Real result: ${s.real_result}.`;
-    await receive(s);
-  } catch (e) {
-    toast(e.message);
-  } finally {
-    busy = false;
-    $("startBtn").disabled = false;
-    render();
-  }
-}
-
-async function act(action) {
-  if (busy || !state) return;
-  busy = true;
-  renderCall();
-  try {
-    const s = await api("/api/act", { id: state.id, action, since: events.length });
-    await receive(s, action.kind === "finish");
-  } catch (e) {
-    toast(e.message);
-  } finally {
-    busy = false;
-    render();
-  }
-}
-
-// ---------- receiving and animating ----------
-
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const pct = (x) => `${Math.round(100 * x)}%`;
 
-async function receive(s, instant = false) {
-  const fresh = s.events.filter((e) => e.i >= events.length);
-  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const prev = state;
-  state = s;
-  pick = { bowler: null, field: s.pending && s.pending.suggested_field ? s.pending.suggested_field : null };
-  if (instant || reduce || !prev || fresh.length > 30) {
-    events.push(...fresh);
-    render();
+function badges(p) {
+  const hand = p.bat || p.hand;
+  const b = hand === "L" ? ['<span class="badge lhb">Left-hander</span>'] : [];
+  if (p.bowl) b.push(`<span class="badge ${p.spinner ? "spin" : ""}">${esc(STYLE_SHORT[p.bowl] || p.bowl)}</span>`);
+  if (p.keeper) b.push('<span class="badge wk">Keeper</span>');
+  return `<span class="badges">${b.join("")}</span>`;
+}
+function statLine(p) {
+  const parts = [];
+  if (p.bat_sr && p.balls_batted >= 60) parts.push(`Bats: strike rate ${Math.round(p.bat_sr)}, out every ${Math.round(p.bat_avg_balls)} balls`);
+  if (p.bowl_econ) parts.push(`Bowls: ${p.bowl_econ.toFixed(1)} an over, wicket every ${Math.round(p.bowl_balls_per_wkt)} balls`);
+  return parts.join(". ") || "Little recent data";
+}
+
+// ---------- home ----------
+
+async function initHome() {
+  const list = await api("/api/scenarios");
+  const sc = list[0];
+  S.scenario = sc;
+  $("scenarioCard").innerHTML = `<h2>${esc(sc.title)}</h2><p>${esc(sc.subtitle)}</p>
+    <p class="hint">You captain India. The real final: ${esc(sc.real_result)}.</p>`;
+}
+
+$("toSheet").addEventListener("click", async () => {
+  $("toSheet").disabled = true;
+  try {
+    const cond = document.querySelector('input[name="cond"]:checked').value;
+    S.setup = await api("/api/lobby", { scenario: S.scenario.id, conditions: cond, seed: $("seed").value.trim() });
+    S.xi = [...S.setup.real_xi];
+    S.roles = {};
+    S.sel = null;
+    $("subtitle").textContent = `${S.setup.title}: ${S.setup.subtitle}`;
+    renderSheet();
+    show("sheet");
+  } catch (e) { toast(e.message, true); } finally { $("toSheet").disabled = false; }
+});
+
+// ---------- team sheet ----------
+
+const player = (name) => S.setup.you.players.find((p) => p.name === name);
+const roleOf = (name) => S.roles[name] || player(name).role;
+
+function sheetProblems() {
+  const picked = S.xi.map(player);
+  const out = [];
+  if (picked.length !== 11) out.push(`Pick ${11 - picked.length} more player${picked.length === 10 ? "" : "s"}`);
+  if (!picked.some((p) => p.keeper)) out.push("Pick a wicketkeeper");
+  const bowlers = picked.filter((p) => p.bowl).length;
+  if (bowlers < 5) out.push(`Pick at least 5 bowlers to cover 20 overs (you have ${bowlers})`);
+  return out;
+}
+
+function renderSheet() {
+  const c = S.setup.conditions;
+  $("condBar").innerHTML = `
+    <div><b>${esc(c.venue)}</b>${esc(c.note)}</div>
+    <div><b>Pitch: ${esc(c.pitch)}</b>${esc(c.pitch_text)}</div>
+    <div><b>Dew: ${esc(c.dew)}</b>${esc(c.dew_text)}</div>
+    <div><b>Opponent</b>${esc(S.setup.them.country)} pick their XI in secret</div>`;
+  const rows = [];
+  for (let i = 0; i < 11; i++) {
+    const n = S.xi[i];
+    if (!n) { rows.push(`<li class="empty"><span class="pos">${i + 1}</span><span>Empty: pick from the bench</span><span></span><span></span></li>`); continue; }
+    const p = player(n);
+    rows.push(`<li class="${S.sel === i ? "sel" : ""}" data-i="${i}">
+      <span class="pos">${i + 1}</span>
+      <span class="who" data-i="${i}" role="button" tabindex="0" aria-pressed="${S.sel === i}"><b>${esc(p.full)}</b>${badges(p)}<span class="stat">${esc(statLine(p))}</span></span>
+      <select aria-label="Role for ${esc(p.full)}" data-role="${esc(n)}">${["opener", "anchor", "floater", "finisher", "tail"].map((r) =>
+        `<option value="${r}" ${roleOf(n) === r ? "selected" : ""}>${NAME[r]}</option>`).join("")}</select>
+      <span class="moves">
+        <button class="icon" data-up="${i}" aria-label="Move ${esc(p.full)} up" ${i === 0 ? "disabled" : ""}>↑</button>
+        <button class="icon" data-down="${i}" aria-label="Move ${esc(p.full)} down" ${i >= S.xi.length - 1 ? "disabled" : ""}>↓</button>
+        <button class="icon" data-out="${i}" aria-label="Drop ${esc(p.full)}">✕</button>
+      </span></li>`);
+  }
+  $("xiList").innerHTML = rows.join("");
+  const picked = S.xi.map(player);
+  const bowlers = picked.filter((p) => p.bowl);
+  const spin = bowlers.filter((p) => p.spinner).length;
+  const lefties = picked.slice(0, 7).filter((p) => p.bat === "L").length;
+  const keeper = picked.some((p) => p.keeper);
+  $("balance").innerHTML = `
+    <span class="${keeper ? "ok" : "bad"}">${keeper ? "Keeper picked" : "No keeper"}</span>
+    <span class="${bowlers.length >= 5 ? "ok" : "bad"}">${bowlers.length} bowling options (need 5)</span>
+    <span>${spin} spin, ${bowlers.length - spin} pace</span>
+    <span>${lefties} left-handers in the top 7</span>`;
+  const bench = S.setup.you.players.filter((p) => !S.xi.includes(p.name));
+  $("bench").innerHTML = bench.map((p) => `<li><button data-in="${esc(p.name)}"><b>${esc(p.full)}</b>${badges(p)}
+    <span class="stat">${NAME[p.role]}. ${esc(statLine(p))}</span></button></li>`).join("");
+  $("benchHint").textContent = S.xi.length < 11 ? "Tap a player to add them at the end of your order."
+    : S.sel !== null ? `Tap a player to swap them in for ${player(S.xi[S.sel]).full}.` : "Select a player in your XI first, then tap a bench player to swap.";
+  $("oppSummary").textContent = `${S.setup.them.country}'s squad of 15`;
+  $("oppList").innerHTML = S.setup.them.players.map((p) => `<li><b>${esc(p.full)}</b>${badges(p)}<span class="stat">${esc(statLine(p))}</span></li>`).join("");
+  const probs = sheetProblems();
+  $("sheetProblem").textContent = probs.join(". ");
+  $("toToss").disabled = probs.length > 0;
+}
+
+$("sheet").addEventListener("click", (e) => {
+  const t = e.target.closest("[data-up],[data-down],[data-out],[data-in],.who");
+  if (!t) return;
+  if (t.dataset.up) { const i = +t.dataset.up; [S.xi[i - 1], S.xi[i]] = [S.xi[i], S.xi[i - 1]]; S.sel = i - 1; }
+  else if (t.dataset.down) { const i = +t.dataset.down; [S.xi[i + 1], S.xi[i]] = [S.xi[i], S.xi[i + 1]]; S.sel = i + 1; }
+  else if (t.dataset.out) { S.xi.splice(+t.dataset.out, 1); S.sel = null; }
+  else if (t.dataset.in) {
+    if (S.xi.length < 11) S.xi.push(t.dataset.in);
+    else if (S.sel !== null) S.xi[S.sel] = t.dataset.in;
+    else { toast("Select the player in your XI to swap out first"); return; }
+  } else if (t.classList.contains("who")) { const i = +t.dataset.i; S.sel = S.sel === i ? null : i; }
+  renderSheet();
+});
+$("sheet").addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.classList.contains("who")) e.target.click(); });
+$("sheet").addEventListener("change", (e) => { if (e.target.dataset.role) S.roles[e.target.dataset.role] = e.target.value; });
+$("useSuggested").addEventListener("click", () => { S.xi = [...S.setup.suggested_xi]; S.sel = null; renderSheet(); toast("Suggested XI for these conditions"); });
+$("useReal").addEventListener("click", () => { S.xi = [...S.setup.real_xi]; S.sel = null; renderSheet(); toast("India's XI from the real final"); });
+$("toToss").addEventListener("click", () => {
+  $("tossTitle").textContent = "Call the toss";
+  $("tossText").textContent = `Rohit Sharma walks out with ${S.setup.them.country}'s captain.`;
+  $("tossActions").innerHTML = `<button class="primary" data-call="heads">Heads</button><button class="primary" data-call="tails">Tails</button>`;
+  $("theirXi").hidden = true;
+  $("coin").querySelector("span").textContent = "?";
+  show("toss");
+});
+
+// ---------- toss ----------
+
+$("tossActions").addEventListener("click", async (e) => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  if (b.dataset.call) {
+    $("tossActions").querySelectorAll("button").forEach((x) => (x.disabled = true));
+    try {
+      const t = await api("/api/toss", { lobby: S.setup.lobby, xi: S.xi, roles: S.roles, call: b.dataset.call });
+      const coin = $("coin");
+      coin.classList.remove("flip"); void coin.offsetWidth; coin.classList.add("flip");
+      await sleep(matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 1100);
+      coin.querySelector("span").textContent = t.coin === "heads" ? "H" : "T";
+      const them = S.setup.them.country;
+      $("theirXi").innerHTML = `<h3>${esc(them)}'s XI</h3><ol>${t.their_xi.map((p) =>
+        `<li>${esc(p.full)} <span class="hint">${p.bat === "L" ? "LHB" : "RHB"}${p.bowl_text ? `, ${esc(p.bowl_text)}` : ""}${p.keeper ? ", keeper" : ""}</span></li>`).join("")}</ol>`;
+      $("theirXi").hidden = false;
+      const c = S.setup.conditions;
+      if (t.won) {
+        $("tossTitle").textContent = `It's ${t.coin}. You won the toss`;
+        $("tossText").textContent = c.dew === "heavy" ? "Heavy dew is forecast: chasing is easier once the ball gets wet."
+          : `The ${c.pitch} pitch should get slower: setting a total is the usual choice here.`;
+        $("tossActions").innerHTML = `<button class="primary" data-choice="bat">Bat first</button><button class="primary" data-choice="bowl">Bowl first</button>`;
+      } else {
+        $("tossTitle").textContent = `It's ${t.coin}. ${them} won the toss`;
+        $("tossText").textContent = `${them} chose to ${t.ai_choice} first.`;
+        $("tossActions").innerHTML = `<button class="primary" data-choice="">Start the match</button>`;
+      }
+    } catch (err) { toast(err.message, true); $("tossActions").querySelectorAll("button").forEach((x) => (x.disabled = false)); }
     return;
   }
-  const delay = fresh.length > 14 ? 120 : 330;
-  for (const e of fresh) {
-    events.push(e);
-    tickBoard(e);
-    await sleep(delay);
+  if ("choice" in b.dataset) {
+    b.disabled = true;
+    try {
+      const s = await api("/api/start", { lobby: S.setup.lobby, choice: b.dataset.choice || null });
+      S.events = []; S.nNotices = 0; S.playing = false; S.tabPicked = false; S.callPick = null;
+      S.game = s;
+      S.events.push(...s.events);
+      show("match");
+      render();
+      toast("Press Play when you are ready. You can change plans at any time.");
+    } catch (err) { toast(err.message, true); b.disabled = false; }
   }
-  render();
+});
+
+// ---------- live loop ----------
+
+function setPlaying(on) {
+  S.playing = on;
+  $("playBtn").textContent = on ? "Pause" : "Play";
+  if (on) tick();
+}
+$("playBtn").addEventListener("click", () => setPlaying(!S.playing));
+document.querySelectorAll('input[name="speed"]').forEach((r) => r.addEventListener("change", () => (S.speed = +r.value)));
+$("overBtn").addEventListener("click", () => jump("over"));
+$("callBtn").addEventListener("click", () => jump("call"));
+
+async function tick() {
+  if (!S.playing || S.busy || !S.game || S.game.call || S.game.result) return;
+  S.busy = true;
+  let overEnd = false;
+  try {
+    const s = await serial(() => api("/api/play", { id: S.game.id, balls: 1, since: S.events.length, notices_since: S.nNotices }));
+    const last = s.events[s.events.length - 1];
+    overEnd = !!last && last.ball === 6 && !["wd", "nb"].includes(last.outcome);
+    receive(s, true);
+  } catch (e) { toast(e.message, true); setPlaying(false); }
+  S.busy = false;
+  if (S.playing) setTimeout(tick, DELAY[S.speed] + (overEnd ? DELAY[S.speed] * 0.7 : 0));
 }
 
-function teamOf(short) {
-  return state.teams.find((t) => t.short === short);
+async function jump(until) {
+  if (!S.game || S.game.result || S.busy) return;
+  if (S.game.call) { toast("Pick the next batter first"); return; }
+  const was = S.playing;
+  S.playing = false;
+  S.busy = true;
+  try {
+    const s = await serial(() => api("/api/play", { id: S.game.id, until, since: S.events.length, notices_since: S.nNotices }));
+    receive(s, false);
+  } catch (e) { toast(e.message, true); }
+  S.busy = false;
+  if (was && !S.game.call && !S.game.result && S.game.stopped !== "innings") setPlaying(true);
+  else $("playBtn").textContent = "Play";
 }
 
-function setTeamColors(short) {
-  const t = teamOf(short);
-  document.documentElement.style.setProperty("--team", t.color);
-  document.documentElement.style.setProperty("--team-ink", t.ink);
+function receive(s, animate) {
+  const fresh = s.events.filter((e) => e.i >= S.events.length);
+  S.events.push(...fresh);
+  if (s.notices && s.notices.length) s.notices.forEach((n) => toast(n));
+  S.nNotices = s.n_notices;
+  S.game = s;
+  render(animate ? fresh : []);
+  if (s.stopped === "innings" && !s.result) { setPlaying(false); inningsBreak(); }
+  else if (s.result) { setPlaying(false); matchOver(); }
+  else if (s.call && S.playing) startCallTimer();
 }
 
-function ballToken(e, isNew) {
-  const label = { W: "W", wd: "wd", nb: "nb", bye: "1lb" }[e.outcome] ?? e.outcome;
-  const cls = e.outcome === "4" ? "b4" : e.outcome === "6" ? "b6" : e.outcome === "W" ? "bW"
-    : ["wd", "nb", "bye"].includes(e.outcome) ? "bx" : "";
-  return `<span class="ball ${cls} ${isNew ? "new" : ""}" title="${esc(e.text || "")}">${esc(label === "0" ? "•" : label)}</span>`;
+async function sendOrders(body) {
+  try {
+    const s = await serial(() => api("/api/orders", { id: S.game.id, since: S.events.length, notices_since: S.nNotices, ...body }));
+    const fresh = s.events.filter((e) => e.i >= S.events.length);
+    S.events.push(...fresh);
+    S.game = s;
+    render();
+  } catch (e) { toast(e.message, true); }
 }
 
-function tickBoard(e) {
-  const inn = state.innings[e.innings - 1];
-  setTeamColors(inn.batting);
-  $("bTeam").textContent = teamOf(inn.batting).name;
-  $("bRuns").textContent = e.score;
-  $("bWkts").textContent = e.wickets;
-  const legalBall = !["wd", "nb"].includes(e.outcome);
-  $("bOvers").textContent = legalBall ? (e.ball === 6 ? `${e.over + 1}.0` : `${e.over}.${e.ball}`) : $("bOvers").textContent;
-  const same = events.filter((x) => x.innings === e.innings && x.over === e.over);
-  $("thisOver").innerHTML = same.map((x, k) => ballToken(x, k === same.length - 1)).join("");
-  addFeed(e, true);
+// ---------- calls ----------
+
+function startCallTimer() {
+  clearInterval(S.callTimer);
+  const total = Math.max(8000, 15000 / S.speed);
+  const started = Date.now();
+  S.callTimer = setInterval(() => {
+    const bar = document.querySelector(".countdown div");
+    const left = 1 - (Date.now() - started) / total;
+    if (bar) bar.style.width = `${Math.max(0, 100 * left)}%`;
+    if (left <= 0) { clearInterval(S.callTimer); sendIn(); }
+  }, 100);
+}
+function holdCall() { clearInterval(S.callTimer); const bar = document.querySelector(".countdown"); if (bar) bar.hidden = true; }
+
+async function sendIn() {
+  const c = S.game.call;
+  if (!c) return;
+  clearInterval(S.callTimer);
+  const pick = S.callPick || c.options[0].name;
+  const opt = c.options.find((o) => o.name === pick);
+  const level = S.callLevel || opt.preset || opt.auto_level;
+  try {
+    const s = await serial(() => api("/api/pick", { id: S.game.id, batter: pick, aggression: level, since: S.events.length, notices_since: S.nNotices }));
+    S.callPick = null; S.callLevel = null;
+    S.game = s;
+    render();
+    if (S.playing) tick();
+  } catch (e) { toast(e.message, true); }
 }
 
 // ---------- rendering ----------
 
-function render() {
-  if (!state) return;
-  renderBoard();
-  renderCall();
-  renderFeed();
-  renderCharts();
-  renderTabs();
+function teamColors(short) {
+  const t = S.game.teams[short];
+  document.documentElement.style.setProperty("--team", t.color);
+  document.documentElement.style.setProperty("--team-ink", t.ink);
+}
+function ballToken(e, isNew) {
+  const label = { W: "W", wd: "wd", nb: "nb", bye: "lb" }[e.outcome] ?? e.outcome;
+  const cls = e.outcome === "4" ? "b4" : e.outcome === "6" ? "b6" : e.outcome === "W" ? "bW" : ["wd", "nb", "bye"].includes(e.outcome) ? "bx" : "";
+  return `<span class="ball ${cls} ${isNew ? "new" : ""}" title="${esc(e.text || "")}">${esc(label === "0" ? "•" : label)}</span>`;
 }
 
-function renderBoard() {
-  const inn = state.innings[state.innings.length - 1];
-  setTeamColors(inn.batting);
-  $("bTeam").textContent = teamOf(inn.batting).name;
+function render(fresh = []) {
+  if (!S.game) return;
+  renderBoard(fresh);
+  renderCall();
+  renderControls();
+  renderFeed();
+  renderCharts();
+  renderCards();
+}
+
+function renderBoard(fresh) {
+  const g = S.game;
+  const inn = g.innings[g.innings.length - 1];
+  teamColors(inn.batting);
+  $("bTeam").textContent = g.teams[inn.batting].name;
   $("bRuns").textContent = inn.runs;
   $("bWkts").textContent = inn.wickets;
   $("bOvers").textContent = inn.overs;
-  $("thisOver").innerHTML = state.this_over.map((e) => ballToken(e, false)).join("");
-  let chase = "";
-  if (state.result) chase = state.result;
-  else if (inn.target) chase = `Need ${state.need} off ${state.balls_left} balls. Required rate ${state.rrr != null ? state.rrr.toFixed(2) : "-"}`;
-  else chase = inn.legal ? `Run rate ${state.crr.toFixed(2)}. First innings of ${inn.overs_limit} overs` : `First innings of ${inn.overs_limit} overs`;
+  $("thisOver").innerHTML = g.this_over.map((e, k) => ballToken(e, fresh.length > 0 && k === g.this_over.length - 1)).join("");
+  let chase;
+  if (g.result) chase = g.result;
+  else if (inn.target) chase = `Need ${g.need} off ${g.balls_left} balls. Required rate ${g.rrr != null ? g.rrr.toFixed(2) : "-"}`;
+  else chase = inn.legal ? `Run rate ${g.crr.toFixed(2)}. First innings` : "First innings";
   $("bChase").textContent = chase;
-  const bat = (n) => {
-    const b = inn.batters.find((x) => x.name === n);
-    return b ? `<b>${esc(b.name)}</b> ${b.runs} (${b.balls})` : "";
-  };
-  $("bPair").innerHTML = state.result ? "" :
-    `${bat(state.striker)}${state.striker ? " on strike" : ""}${state.non_striker ? `, ${bat(state.non_striker)}` : ""}` +
-    (state.bowler ? `. ${esc(state.bowler)} bowling` : "");
-  const a = teamOf(state.first);
-  const b = state.teams.find((t) => t.short !== state.first);
-  const wp = state.winprob[state.winprob.length - 1];
-  const p = wp ? wp.p : 0.5;
-  $("pA").textContent = `${a.short} ${Math.round(100 * p)}%`;
-  $("pB").textContent = `${Math.round(100 * (1 - p))}% ${b.short}`;
-  const bar = $("probBar");
-  bar.style.setProperty("--a-color", a.color);
-  bar.style.setProperty("--b-color", b.color);
-  bar.setAttribute("aria-label", `${a.short} ${Math.round(100 * p)} percent, ${b.short} ${Math.round(100 * (1 - p))} percent`);
+  const crease = (g.live && g.live.crease) || [];
+  const bow = g.live && g.live.bowler;
+  $("bPair").innerHTML = crease.map((b) => `<b>${esc(b.full)}</b> ${b.runs} (${b.balls})${b.on_strike ? " on strike" : ""}`).join(", ")
+    + (bow && !bow.between_overs ? `. ${esc(bow.full)} bowling` : "");
+  const wp = g.winprob;
+  const p = wp.length ? wp[wp.length - 1].p : 0.5;
+  $("pYou").textContent = pct(p);
   $("probFill").style.width = `${100 * p}%`;
+  $("probBar").setAttribute("aria-label", `Your win chance ${pct(p)}`);
+  const prev = wp.length > 1 ? wp[wp.length - 2].p : null;
+  $("probCaption").textContent = prev === null ? "If both captains keep playing to plan" :
+    (() => { const d = Math.abs(Math.round(100 * (p - prev))); return d === 0 ? "No change since the last over" : `${p >= prev ? "Up" : "Down"} ${d} point${d === 1 ? "" : "s"} since the last over`; })();
 }
 
-function pips(left, quota) {
-  return `<span class="pips" aria-label="${left} of ${quota} overs left">${Array.from({ length: quota }, (_, k) =>
-    `<span class="pip ${k < quota - left ? "used" : ""}"></span>`).join("")}</span>`;
+function levelButtons(name, current, auto, suggested) {
+  return `<div class="seg-btns" role="group" aria-label="Aggression for ${esc(name)}">${LEVELS.map((l) =>
+    `<button data-agg="${l}" data-bat="${esc(name)}" aria-pressed="${l === current}" class="${auto && l === suggested ? "auto-mark" : ""}">${NAME[l]}</button>`).join("")}</div>`;
+}
+function matchupClass(text) { return text.includes("bowler") ? "bowler" : text.includes("batter") ? "batter" : ""; }
+function projText(b, level) {
+  const p = b.projection && b.projection[level];
+  return p ? `<b>${NAME[level]}</b>: about ${p.runs} runs an over against this bowler, ${pct(p.wicket)} chance of losing ${esc(b.short)} each over` : "";
 }
 
 function renderCall() {
+  const g = S.game;
   const box = $("callBox");
-  if (!state) return;
-  const p = state.pending;
-  const dis = busy ? "disabled" : "";
-  if (state.result) {
-    const won = state.human && state.winner === state.human;
-    box.innerHTML = `<div class="result">
-      <h2>${esc(state.result)}</h2>
-      <p>${state.human ? (won ? "Your side won." : state.winner === "tie" ? "Tied." : "Your side lost.") : "Simulation finished."}</p>
-      <p>The real final: ${esc(state.real_result)}.</p>
-      <div class="actions"><button class="primary" onclick="location.reload()">Play another</button></div></div>`;
-    return;
-  }
-  if (!p) {
-    box.innerHTML = `<div class="call-head"><h2>${state.human ? "Play is on" : "You are watching"}</h2>
-      <p>${state.human ? "Waiting for the next decision" : "Both sides use the AI captain"}</p></div>
-      <div class="actions">
-        <button class="primary" ${dis} onclick="act({kind:'over'})">Play next over</button>
-        <button class="ghost" ${dis} onclick="act({kind:'finish'})">Play to the end</button>
-      </div>`;
-    return;
-  }
-  const inn = state.innings[state.innings.length - 1];
-  if (p.kind === "bowling") {
-    const over = inn.legal / 6 + 1;
-    box.innerHTML = `<div class="call-head"><h2>Who bowls over ${over}?</h2><p>${esc(teamOf(p.team).name)} in the field</p></div>
-      <div class="options">${p.bowlers.map((b) => `
-        <button class="opt" ${b.allowed && !busy ? "" : "disabled"} aria-pressed="${pick.bowler === b.name}" data-bowler="${esc(b.name)}">
-          <span class="name">${esc(b.name)} ${pips(b.overs_left, b.quota)}</span>
-          <span class="proj"><b>${b.exp_runs}</b><small>runs, ${Math.round(100 * b.exp_wicket)}% wkt</small></span>
-          <span class="meta">${b.today ? `Today ${b.today}. ` : "Not bowled yet. "}Career economy ${b.career_econ ?? "n/a"}</span>
-          ${b.reason ? `<span class="why">${esc(b.reason)}</span>` : ""}
-        </button>`).join("")}</div>
-      <p class="hint">Projection: this over against the current pair, normal batting, balanced field.</p>
-      <div class="fieldrow"><div class="segmented" role="radiogroup" aria-label="Field setting">${p.fields.map((f) =>
-        `<label title="${esc(f.text)}"><input type="radio" name="field" value="${f.id}" ${pick.field === f.id ? "checked" : ""} ${dis}><span>${FIELD_NAME[f.id]}</span></label>`).join("")}</div>
-        <p class="hint" id="fieldHint">${esc((p.fields.find((f) => f.id === pick.field) || {}).text || "")}</p></div>
-      <div class="actions">
-        <button class="primary" id="bowlBtn" ${pick.bowler && !busy ? "" : "disabled"}>${pick.bowler ? `Bowl ${esc(pick.bowler)}` : "Pick a bowler"}</button>
-        <button class="ghost" ${dis} onclick="act({kind:'auto'})">Let the AI captain choose</button>
-      </div>`;
-    box.querySelectorAll(".opt").forEach((o) => o.addEventListener("click", () => { pick.bowler = o.dataset.bowler; renderCall(); }));
-    box.querySelectorAll('input[name="field"]').forEach((r) => r.addEventListener("change", () => { pick.field = r.value; renderCall(); }));
-    const bb = $("bowlBtn");
-    if (bb) bb.addEventListener("click", () => act({ kind: "decide", bowler: pick.bowler, field: pick.field || "balanced" }));
-    return;
-  }
-  if (p.kind === "batting") {
-    box.innerHTML = `<div class="call-head"><h2>How should ${esc(p.team)} bat this over?</h2>
-      <p>${esc(p.bowler)} to bowl, ${FIELD_NAME[p.field].toLowerCase()} field</p></div>
-      <div class="options">${p.intents.map((i) => `
-        <button class="opt" ${dis} data-intent="${i.id}">
-          <span class="name">${INTENT_NAME[i.id]}</span>
-          <span class="proj"><b>${i.exp_runs}</b><small>runs, ${Math.round(100 * i.exp_wicket)}% wkt</small></span>
-          <span class="meta">${esc(i.text)}</span>
-        </button>`).join("")}</div>
-      <p class="hint">Projection for this over against ${esc(p.bowler)}.</p>
-      <div class="actions"><button class="ghost" ${dis} onclick="act({kind:'auto'})">Let the AI captain choose</button></div>`;
-    box.querySelectorAll(".opt").forEach((o) => o.addEventListener("click", () => act({ kind: "decide", intent: o.dataset.intent })));
-    return;
-  }
-  box.innerHTML = `<div class="call-head"><h2>Wicket. Who goes in?</h2><p>${inn.wickets} down, ${state.balls_left} balls left</p></div>
-    <div class="options">${p.batters.map((b) => `
-      <button class="opt" ${dis} data-batter="${esc(b.name)}">
-        <span class="name">${esc(b.name)}</span>
-        <span class="proj"><b>${b.bat_sr ?? "n/a"}</b><small>strike rate</small></span>
-        <span class="meta">${b.balls_batted ? `${b.balls_batted} balls in the last four seasons, out every ${b.bat_balls_per_out} balls` : "Little or no IPL batting data"}</span>
+  if (!g.call) { box.hidden = true; box.innerHTML = ""; return; }
+  const c = g.call;
+  const pick = S.callPick || c.options[0].name;
+  const opt = c.options.find((o) => o.name === pick);
+  const level = S.callLevel || opt.preset || opt.auto_level;
+  box.hidden = false;
+  box.innerHTML = `<div class="call">
+    <div class="panel-head"><h2>Wicket. Who goes in?</h2><p>${c.bowler ? `${esc(c.bowler)} (${esc(c.bowler_style)}) to bowl` : ""}</p></div>
+    <p class="out">${esc(c.out)}</p>
+    <div class="opts">${c.options.slice(0, 6).map((o, k) => `
+      <button class="opt" data-pick="${esc(o.name)}" aria-pressed="${o.name === pick}">
+        <span><b>${esc(o.full)}</b>${badges(o)}<br><small>${k === 0 ? "Next in your order. " : ""}${NAME[o.role] || ""}. Matchup: ${esc(o.matchup || "neutral")}</small></span>
+        <span>${o.projection ? `<b>${o.projection.runs}</b> <small>an over</small><br><small>${pct(o.projection.wicket)} wicket</small>` : ""}</span>
       </button>`).join("")}</div>
-    <div class="actions"><button class="ghost" ${dis} onclick="act({kind:'auto'})">Let the AI captain choose</button></div>`;
-  box.querySelectorAll(".opt").forEach((o) => o.addEventListener("click", () => act({ kind: "decide", batter: o.dataset.batter })));
+    <div class="setting"><div class="lbl">How should ${esc(opt.short)} start?</div>${levelButtons(opt.name, level, false, null)}</div>
+    ${S.playing ? '<div class="countdown"><div></div></div>' : '<p class="hint">Play is paused until you choose.</p>'}
+    <div style="display:flex;gap:.5rem;flex-wrap:wrap">
+      <button class="primary" id="sendIn">Send in ${esc(opt.short)}</button>
+      <button class="ghost" id="holdCall">Wait, let me think</button>
+    </div></div>`;
+  box.querySelectorAll("[data-pick]").forEach((b) => b.addEventListener("click", () => { holdCall(); S.callPick = b.dataset.pick; S.callLevel = null; renderCall(); holdCall(); }));
+  box.querySelectorAll("[data-agg]").forEach((b) => b.addEventListener("click", () => { holdCall(); S.callLevel = b.dataset.agg; renderCall(); holdCall(); }));
+  $("sendIn").addEventListener("click", sendIn);
+  $("holdCall").addEventListener("click", holdCall);
 }
 
-function feedItem(e) {
-  const cls = e.outcome === "W" ? "W" : e.outcome === "4" ? "b4" : e.outcome === "6" ? "b6" : "";
-  const text = esc(e.text).replace(/(FOUR|SIX)/, "<b>$1</b>");
-  return `<li class="${cls}">${text} <span class="muted">(${e.score}/${e.wickets})</span></li>`;
-}
-
-function addFeed(e, prepend) {
-  const feed = $("feed");
-  const html = feedItem(e);
-  if (prepend) feed.insertAdjacentHTML("afterbegin", html);
+function renderControls() {
+  const g = S.game;
+  const box = $("controlBox");
+  const L = g.live;
+  if (!L) {
+    box.innerHTML = g.result ? `<div class="now-card"><b class="nm">${esc(g.result)}</b><p><button class="primary" id="openReport">See your captain's report</button></p></div>` : "";
+    const r = $("openReport");
+    if (r) r.addEventListener("click", showReport);
+    return;
+  }
+  const bow = L.bowler;
+  if (L.human_batting) {
+    box.innerHTML = `
+      <div class="panel-head"><h2>You're batting</h2><p>${L.phase}, over ${L.over + 1}${bow ? `. Facing ${esc(bow.full)}, ${esc(bow.style)}` : ""}</p></div>
+      <div class="crease">${L.crease.map((b) => `
+        <div class="bat-card ${b.on_strike ? "strike" : ""}">
+          <div class="nm"><b>${esc(b.full)}</b><span class="score-sm">${b.runs} (${b.balls})</span></div>
+          <div class="meta">${b.hand === "L" ? "Left" : "Right"}-hander, ${NAME[b.role] || ""}. ${esc(b.form)}${b.on_strike ? ". On strike" : ""}</div>
+          <div class="matchup ${matchupClass(b.matchup || "")}">Matchup: ${esc(b.matchup || "neutral")}</div>
+          ${levelButtons(b.name, b.aggression, b.auto, b.aggression)}
+          <label class="autotoggle"><input type="checkbox" data-auto="${esc(b.name)}" ${b.auto ? "checked" : ""}> Auto: let the AI adjust</label>
+          <div class="proj" data-proj="${esc(b.name)}">${projText(b, b.aggression)}</div>
+        </div>`).join("")}</div>
+      <div class="setting" style="margin-top:1rem">
+        <div class="panel-head"><h3>Batting order</h3><p>Top of the list goes in next</p></div>
+        <ol class="order">${(L.order || []).map((p, i, arr) => `<li>
+          <span class="pos">${i === 0 ? "Next" : i + 1}</span>
+          <span><b>${esc(p.full)}</b>${badges(p)}<span class="stat">${NAME[p.role] || ""}</span></span>
+          <select data-preset="${esc(p.name)}" aria-label="Starting approach for ${esc(p.full)}">
+            <option value="">Auto</option>${LEVELS.map((l) => `<option value="${l}" ${p.preset === l ? "selected" : ""}>${NAME[l]}</option>`).join("")}</select>
+          <span class="moves"><button class="icon" data-oup="${i}" ${i === 0 ? "disabled" : ""} aria-label="Move ${esc(p.full)} up">↑</button><button class="icon" data-odown="${i}" ${i === arr.length - 1 ? "disabled" : ""} aria-label="Move ${esc(p.full)} down">↓</button></span>
+        </li>`).join("") || "<li>Everyone has batted</li>"}</ol>
+      </div>`;
+    box.querySelectorAll("[data-agg]").forEach((btn) => {
+      btn.addEventListener("click", () => sendOrders({ aggression: { [btn.dataset.bat]: btn.dataset.agg } }));
+      btn.addEventListener("mouseenter", () => {
+        const b = L.crease.find((x) => x.name === btn.dataset.bat);
+        const el = box.querySelector(`[data-proj="${CSS.escape(btn.dataset.bat)}"]`);
+        if (b && el) el.innerHTML = projText(b, btn.dataset.agg);
+      });
+    });
+    box.querySelectorAll("[data-auto]").forEach((cb) => cb.addEventListener("change", () => {
+      const b = L.crease.find((x) => x.name === cb.dataset.auto);
+      sendOrders({ aggression: { [cb.dataset.auto]: cb.checked ? null : b.aggression } });
+    }));
+    box.querySelectorAll("[data-preset]").forEach((sel) => sel.addEventListener("change", () => sendOrders({ aggression: { [sel.dataset.preset]: sel.value || null } })));
+    const reorder = (i, j) => {
+      const names = L.order.map((p) => p.name);
+      [names[i], names[j]] = [names[j], names[i]];
+      const inn = g.innings[g.innings.length - 1];
+      sendOrders({ order: [...inn.batters.map((b) => b.name), ...names] });
+    };
+    box.querySelectorAll("[data-oup]").forEach((b) => b.addEventListener("click", () => reorder(+b.dataset.oup, +b.dataset.oup - 1)));
+    box.querySelectorAll("[data-odown]").forEach((b) => b.addEventListener("click", () => reorder(+b.dataset.odown, +b.dataset.odown + 1)));
+    return;
+  }
+  // bowling
+  const nxt = L.next_over;
+  const roster = L.roster || [];
+  const planned = L.planned;
+  const now = bow && !bow.between_overs ? bow : null;
+  const shortOf = (who) => { const r = roster.find((x) => x.name === who); return r ? r.short : (who || "auto"); };
+  box.innerHTML = `
+    <div class="panel-head"><h2>You're bowling</h2><p>${L.phase}, over ${L.over + 1}</p></div>
+    ${now ? `<div class="now-card">
+      <div class="row"><b class="nm">${esc(now.full)}</b><span>${esc(now.style)}. ${esc(now.figures)}. ${esc(now.form)}</span></div>
+      <div class="setting"><div class="lbl">Plan for ${esc(now.full)}</div><div class="seg-btns">${g.plans.map((p) =>
+        `<button data-plan="${p}" title="${esc(g.plan_text[p])}" aria-pressed="${now.plan === p}">${NAME[p]}</button>`).join("")}</div>
+        <p class="hint">${esc(g.plan_text[now.plan])}</p></div>
+      <div class="setting"><div class="lbl">Field</div><div class="seg-btns">${g.fields.map((f) =>
+        `<button data-field="${f}" title="${esc(g.field_text[f])}" aria-pressed="${now.field === f}">${NAME[f] || "Balanced"}</button>`).join("")}</div>
+        <p class="hint">${esc(g.field_text[now.field])}</p></div>
+    </div>` : ""}
+    <div class="panel-head"><h3>Over ${nxt + 1}: who bowls?</h3><p>${L.crease.map((b) => `${esc(b.short)} ${b.hand === "L" ? "LHB" : "RHB"}, ${NAME[b.aggression].toLowerCase()}`).join("; ")}</p></div>
+    <div class="roster">${roster.map((r) => `
+      <button class="chip" data-next="${esc(r.name)}" aria-pressed="${planned === r.name}" ${r.status ? "disabled" : ""}>
+        <b>${esc(r.short)}</b><span class="pips">${Array.from({ length: r.quota }, (_, k) => `<span class="pip ${k < r.used ? "used" : ""}"></span>`).join("")}</span>
+        <span class="sub">${esc(r.style)}${r.figures ? `. ${esc(r.figures)}` : ""}</span>
+        ${r.exp_runs != null ? `<span class="sub">About ${r.exp_runs} runs, ${pct(r.exp_wicket)} wicket vs this pair</span>` : ""}
+        ${r.status ? `<span class="why">${esc(r.status)}</span>` : ""}
+      </button>`).join("")}</div>
+    <div class="setting"><div class="panel-head"><h3>Bowling plan</h3><p>Tap an over to change it</p></div>
+      <div class="strip">${L.plan_strip.map((c) => {
+        const past = c.over < (now ? L.over : nxt);
+        const current = now && c.over === L.over;
+        const who = past || current ? (c.actual || (current ? now.name : null)) : c.bowler;
+        return `<div class="cell ${past ? "past" : ""} ${c.over === nxt ? "next" : ""} ${c.conflict && !past ? "conflict" : ""}">
+          <small>${c.over + 1}</small><span title="${esc(shortOf(who))}">${esc(shortOf(who).split(" ").pop().slice(0, 4))}</span>
+          ${past || current ? "" : `<select data-cell="${c.over}" aria-label="Bowler for over ${c.over + 1}"><option value="">Auto</option>${roster.map((x) =>
+            `<option value="${esc(x.name)}" ${x.name === c.bowler ? "selected" : ""}>${esc(x.full)}</option>`).join("")}</select>`}
+        </div>`;
+      }).join("")}</div>
+      <div class="strip-foot"><span class="hint">${L.plan_strip.some((c) => c.conflict) ? "Red overs break a rule (same bowler twice in a row, or more than 4 overs). The AI steps in there unless you fix them." : "Your plan is legal."}</span>
+        <button class="ghost small" id="replan">Fix the rest of the plan</button></div>
+    </div>`;
+  box.querySelectorAll("[data-plan]").forEach((b) => b.addEventListener("click", () => sendOrders({ plan: { [now.name]: b.dataset.plan } })));
+  box.querySelectorAll("[data-field]").forEach((b) => b.addEventListener("click", () => sendOrders({ field: { [now.name]: b.dataset.field } })));
+  box.querySelectorAll("[data-next]").forEach((b) => b.addEventListener("click", () => sendOrders({ bowling_plan: { [nxt]: b.dataset.next } })));
+  box.querySelectorAll("[data-cell]").forEach((s) => s.addEventListener("change", () => sendOrders({ bowling_plan: { [s.dataset.cell]: s.value || null } })));
+  $("replan").addEventListener("click", () => sendOrders({ replan: true }));
 }
 
 function renderFeed() {
   const out = [];
-  let lastKey = null;
-  for (const e of events) {
-    const key = `${e.innings}-${e.over}`;
-    if (key !== lastKey && lastKey !== null) {
-      const prev = events[events.indexOf(e) - 1];
+  let prev = null;
+  for (const e of S.events) {
+    if (prev && (prev.innings !== e.innings || prev.over !== e.over)) {
       out.push(`<li class="over">End of over ${prev.over + 1}: ${prev.score}/${prev.wickets}</li>`);
+      if (prev.innings !== e.innings) out.push(`<li class="over">Innings break</li>`);
     }
-    if (lastKey && e.innings !== Number(lastKey.split("-")[0])) {
-      out.push(`<li class="over">Innings break. Target ${state.innings[1].target}</li>`);
-    }
-    lastKey = key;
-    out.push(feedItem(e));
+    const cls = e.outcome === "W" ? "W" : e.tags.includes("dropped") ? "dropped" : ["4", "6"].includes(e.outcome) ? "big" : "";
+    out.push(`<li class="${cls}">${esc(e.text).replace(/(FOUR|SIX)/, "<b>$1</b>")} <span class="hint">${e.score}/${e.wickets}</span></li>`);
+    prev = e;
   }
-  $("feed").innerHTML = out.length ? out.reverse().join("") : '<li class="over">Ball-by-ball commentary appears here once play starts.</li>';
+  $("feed").innerHTML = out.length ? out.reverse().join("") : '<li class="over">Press Play to start. Commentary appears here.</li>';
 }
 
 function renderCharts() {
-  const a = teamOf(state.first);
-  const b = state.teams.find((t) => t.short !== state.first);
-  const o1 = state.innings[0].overs_limit;
-  const o2 = state.innings[1] ? state.innings[1].overs_limit : o1;
-  const W = 400, H = 150, L = 30, R = 8, T = 8, B = 20;
+  const g = S.game;
+  const you = g.teams[g.human];
+  const o1 = g.innings[0].overs_limit, o2 = g.innings[1] ? g.innings[1].overs_limit : o1;
+  const W = 400, H = 140, L = 30, R = 8, T = 8, B = 18;
   const X = (x) => L + (W - L - R) * x / (o1 + o2);
   const Y = (p) => T + (H - T - B) * (1 - p);
-  const pts = state.winprob.map((w) => [X(w.x), Y(w.p)]);
-  let svg = `<rect x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" fill="${b.color}" opacity=".22"/>`;
+  const pts = g.winprob.map((w) => [X(w.x), Y(w.p)]);
+  let svg = `<rect x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" fill="#16301F" opacity=".06"/>`;
   if (pts.length) {
-    const area = `M${pts[0][0]},${Y(0)} ` + pts.map((p) => `L${p[0]},${p[1]}`).join(" ") + ` L${pts[pts.length - 1][0]},${Y(0)} Z`;
-    svg += `<path d="${area}" fill="${a.color}" opacity=".45"/>`;
-    svg += `<polyline points="${pts.map((p) => p.join(",")).join(" ")}" fill="none" stroke="#16301F" stroke-width="2"/>`;
+    svg += `<path d="M${pts[0][0]},${Y(0)} ${pts.map((p) => `L${p[0]},${p[1]}`).join(" ")} L${pts[pts.length - 1][0]},${Y(0)} Z" fill="${you.color}" opacity=".3"/>`;
+    svg += `<polyline points="${pts.map((p) => p.join(",")).join(" ")}" fill="none" stroke="${you.color}" stroke-width="2.2"/>`;
   }
-  svg += `<line x1="${L}" x2="${W - R}" y1="${Y(0.5)}" y2="${Y(0.5)}" stroke="#16301F" stroke-dasharray="3 4" opacity=".5"/>`;
-  svg += `<line x1="${X(o1)}" x2="${X(o1)}" y1="${T}" y2="${H - B}" stroke="#16301F" opacity=".35"/>`;
-  svg += `<text x="${L - 4}" y="${Y(0.5) + 4}" text-anchor="end" font-size="11" fill="#5D7064">50%</text>`;
-  svg += `<text x="${L + 4}" y="${T + 13}" font-size="12" font-weight="600" fill="#16301F">${esc(b.short)} ahead above the line</text>`;
-  svg += `<text x="${X(o1 / 2)}" y="${H - 5}" text-anchor="middle" font-size="11" fill="#5D7064">${esc(a.short)} bat</text>`;
-  svg += `<text x="${X(o1 + o2 / 2)}" y="${H - 5}" text-anchor="middle" font-size="11" fill="#5D7064">${esc(b.short)} chase</text>`;
+  svg += `<line x1="${L}" x2="${W - R}" y1="${Y(.5)}" y2="${Y(.5)}" stroke="#16301F" stroke-dasharray="3 4" opacity=".45"/>`;
+  svg += `<line x1="${X(o1)}" x2="${X(o1)}" y1="${T}" y2="${H - B}" stroke="#16301F" opacity=".3"/>`;
+  svg += `<text x="${L - 4}" y="${Y(.5) + 4}" text-anchor="end" font-size="11" fill="#5D7064">50%</text>`;
+  svg += `<text x="${L - 4}" y="${Y(1) + 9}" text-anchor="end" font-size="11" fill="#5D7064">100</text>`;
+  const first = g.innings[0].batting;
+  svg += `<text x="${X(o1 / 2)}" y="${H - 4}" text-anchor="middle" font-size="11" fill="#5D7064">${esc(first)} bat</text>`;
+  svg += `<text x="${X(o1 + o2 / 2)}" y="${H - 4}" text-anchor="middle" font-size="11" fill="#5D7064">${esc(first === g.human ? g.ai : g.human)} chase</text>`;
   $("wpChart").innerHTML = svg;
 
-  const H2 = 130, B2 = 18;
+  const H2 = 120, B2 = 16;
   const n = Math.max(o1, o2);
-  const logs = state.innings.map((i) => i.overs_log);
+  const logs = g.innings.map((i) => i.overs_log);
   const max = Math.max(20, ...logs.flat().map((o) => o.runs));
   const slot = (W - L - R) / n;
   let m = "";
   logs.forEach((log, k) => {
-    const col = k === 0 ? a.color : b.color;
+    const col = g.teams[g.innings[k].batting].color;
     log.forEach((o) => {
       const h = (H2 - T - B2) * o.runs / max;
       const x = L + slot * (o.over - 1) + (k ? slot / 2 : 1);
-      m += `<rect x="${x}" y="${H2 - B2 - h}" width="${slot / 2 - 1.5}" height="${h}" fill="${col}" stroke="#16301F" stroke-width=".5"><title>${esc(state.innings[k].batting)} over ${o.over}: ${o.runs} runs, ${o.wickets} wkts</title></rect>`;
+      m += `<rect x="${x}" y="${H2 - B2 - h}" width="${slot / 2 - 1.5}" height="${h}" fill="${col}"><title>${esc(g.innings[k].batting)} over ${o.over}: ${o.runs} runs, ${o.wickets} wickets</title></rect>`;
       for (let w = 0; w < o.wickets; w++) m += `<circle cx="${x + slot / 4}" cy="${H2 - B2 - h - 5 - w * 8}" r="3.2" fill="#B3261E"/>`;
     });
   });
-  for (let v = 0; v <= max; v += 10) {
-    const y = H2 - B2 - (H2 - T - B2) * v / max;
-    m += `<text x="${L - 4}" y="${y + 4}" text-anchor="end" font-size="10" fill="#5D7064">${v}</text>`;
-  }
-  for (let o = 5; o <= n; o += 5) m += `<text x="${L + slot * (o - 0.5)}" y="${H2 - 4}" text-anchor="middle" font-size="10" fill="#5D7064">${o}</text>`;
+  for (let v = 0; v <= max; v += 10) m += `<text x="${L - 4}" y="${H2 - B2 - (H2 - T - B2) * v / max + 4}" text-anchor="end" font-size="10" fill="#5D7064">${v}</text>`;
+  for (let o = 5; o <= n; o += 5) m += `<text x="${L + slot * (o - .5)}" y="${H2 - 3}" text-anchor="middle" font-size="10" fill="#5D7064">${o}</text>`;
   $("manChart").innerHTML = m;
 }
 
-function renderTabs() {
-  const tabs = $("tabs");
-  if (tab >= state.innings.length) tab = state.innings.length - 1;
-  if (!renderTabs.userPicked) tab = state.innings.length - 1;
-  tabs.innerHTML = state.innings.map((i, k) =>
-    `<button class="tab" role="tab" aria-selected="${k === tab}" data-k="${k}">${esc(i.batting)} ${i.runs}/${i.wickets}</button>`).join("");
-  tabs.querySelectorAll(".tab").forEach((t) => t.addEventListener("click", () => { tab = Number(t.dataset.k); renderTabs.userPicked = true; renderTabs(); }));
-  const i = state.innings[tab];
-  const live = !state.result && tab === state.innings.length - 1;
+function renderCards() {
+  const g = S.game;
+  if (!S.tabPicked || S.tab >= g.innings.length) S.tab = g.innings.length - 1;
+  $("tabs").innerHTML = g.innings.map((i, k) => `<button class="tab" role="tab" aria-selected="${k === S.tab}" data-k="${k}">${esc(g.teams[i.batting].name)} ${i.runs}/${i.wickets}</button>`).join("");
+  $("tabs").querySelectorAll(".tab").forEach((t) => t.addEventListener("click", () => { S.tab = +t.dataset.k; S.tabPicked = true; renderCards(); }));
+  const i = g.innings[S.tab];
+  const live = !g.result && S.tab === g.innings.length - 1;
   $("cardBox").innerHTML = `<div class="sc">
-    <table><thead><tr><th>${esc(teamOf(i.batting).name)}</th><th></th><th>R</th><th>B</th><th>4s</th><th>6s</th><th>SR</th></tr></thead>
-    <tbody>${i.batters.map((b) => `<tr class="${live && b.at_crease ? "live" : ""}"><td>${esc(b.name)}</td>
-      <td class="how">${esc(b.dismissal || (b.at_crease || i.done ? "not out" : ""))}</td>
-      <td>${b.runs}</td><td>${b.balls}</td><td>${b.fours}</td><td>${b.sixes}</td><td>${b.sr ?? "-"}</td></tr>`).join("")}</tbody>
+    <table><thead><tr><th>${esc(g.teams[i.batting].name)}</th><th></th><th>R</th><th>B</th><th>4s</th><th>6s</th><th>SR</th></tr></thead>
+    <tbody>${i.batters.map((b) => `<tr class="${live && b.at_crease ? "live" : ""}"><td>${esc(b.full)}</td>
+      <td class="how">${esc(b.dismissal || "not out")}</td><td>${b.runs}</td><td>${b.balls}</td><td>${b.fours}</td><td>${b.sixes}</td><td>${b.sr ?? "-"}</td></tr>`).join("")}</tbody>
     <tfoot><tr><td>Extras</td><td></td><td>${i.extras}</td><td colspan="4"></td></tr>
       <tr><td>Total</td><td class="how">${i.overs} overs${i.target ? `, target ${i.target}` : ""}</td><td>${i.runs}/${i.wickets}</td><td colspan="4"></td></tr></tfoot></table>
-    <div>
-      <table><thead><tr><th>Bowling</th><th>O</th><th>M</th><th>R</th><th>W</th><th>Econ</th></tr></thead>
-      <tbody>${i.bowlers.map((b) => `<tr class="${live && b.bowling ? "live" : ""}"><td>${esc(b.name)}</td><td>${b.overs}</td><td>${b.maidens}</td><td>${b.runs}</td><td>${b.wickets}</td><td>${b.econ ?? "-"}</td></tr>`).join("")}</tbody></table>
-      ${i.fow.length ? `<p class="fow">Fall of wickets: ${i.fow.map((f) => `${f.score}-${f.wicket} (${esc(f.player)}, ${f.over})`).join(", ")}</p>` : ""}
-      ${i.yet_to_bat.length && !i.done ? `<p class="fow">Yet to bat: ${i.yet_to_bat.map(esc).join(", ")}</p>` : ""}
+    <div><table><thead><tr><th>Bowling</th><th>O</th><th>M</th><th>R</th><th>W</th><th>Econ</th></tr></thead>
+      <tbody>${i.bowlers.map((b) => `<tr class="${live && b.bowling ? "live" : ""}"><td>${esc(b.full)}</td><td>${b.overs}</td><td>${b.maidens}</td><td>${b.runs}</td><td>${b.wickets}</td><td>${b.econ ?? "-"}</td></tr>`).join("")}</tbody></table>
+      ${i.fow.length ? `<p class="fow">Fall of wickets: ${i.fow.map((f) => `${f.score}-${f.wicket} (${esc(f.full)}, ${f.over})`).join(", ")}</p>` : ""}
+      ${i.yet_to_bat.length && !i.done ? `<p class="fow">Yet to bat: ${i.yet_to_bat.map((b) => esc(b.full)).join(", ")}</p>` : ""}
     </div></div>`;
 }
 
-$("startBtn").addEventListener("click", start);
+// ---------- overlays ----------
+
+function overlay(html) { $("overlayBox").innerHTML = html; $("overlay").hidden = false; const f = $("overlayBox").querySelector("button"); if (f) f.focus(); }
+function closeOverlay() { $("overlay").hidden = true; }
+
+function inningsBreak() {
+  const g = S.game;
+  const first = g.innings[0];
+  const youBat = g.innings[1].batting === g.human;
+  overlay(`<h2>Innings break</h2>
+    <p>${esc(g.teams[first.batting].name)} made ${first.runs}/${first.wickets}. ${esc(g.teams[g.innings[1].batting].name)} need ${first.runs + 1} to win.</p>
+    <p class="hint">${youBat ? "Check your batting order and how each batter should start before you go." : "Your bowling plan is ready: check it, then take the field."}</p>
+    <button class="primary" id="goOn">${youBat ? "Start the chase" : "Take the field"}</button>`);
+  $("goOn").addEventListener("click", () => { closeOverlay(); render(); });
+}
+
+function matchOver() {
+  const g = S.game;
+  const won = g.winner === g.human;
+  overlay(`<h2>${esc(g.result)}</h2>
+    <p>${won ? "You won the final." : g.winner === "tie" ? "A tie." : "Not this time."} The real final: ${esc(g.real_result)}.</p>
+    <div style="display:flex;gap:.6rem;flex-wrap:wrap"><button class="primary" id="goReport">See your captain's report</button>
+    <button class="ghost" id="closeOv">Look at the scorecard</button></div>`);
+  $("goReport").addEventListener("click", showReport);
+  $("closeOv").addEventListener("click", closeOverlay);
+}
+
+async function showReport() {
+  overlay(`<h2>Captain's report</h2><p>Replaying the match from each of your decisions with every alternative. This takes a few seconds.</p><div class="progress"><div style="width:60%"></div></div>`);
+  try {
+    const r = await api("/api/report", { id: S.game.id });
+    const line = (c, good) => `<li><b>${esc(c.label)}</b><br>
+      ${good ? `<span class="gain">Best option</span>: win chance ${pct(c.chosen)} from there`
+        : `<span class="cost">Cost about ${Math.round(100 * c.cost)} points</span>: ${esc(c.best)} gave ${pct(c.best_value)}, your choice ${pct(c.chosen)}`}</li>`;
+    overlay(`<h2>Captain's report</h2>
+      <p>${esc(r.result)}</p>
+      <div class="bigstat"><div><b>${r.matched_best}/${r.n_calls}</b>calls matched the best option</div>
+        <div><b>${Math.round(100 * r.given_away)}</b>points of win chance given away in total</div></div>
+      <h3>Costliest calls</h3><ul class="calls">${r.costly_calls.map((c) => line(c, false)).join("") || "<li>None: every call was close to the best option.</li>"}</ul>
+      <h3>Good calls</h3><ul class="calls">${r.best_calls.map((c) => line(c, true)).join("") || "<li>No call stood out.</li>"}</ul>
+      <p class="hint">Each option was replayed ${r.rollouts} times from the moment of the decision to rank it, then the chosen and best options ${2 * r.rollouts} times more on fresh dice. Small differences are noise.</p>
+      <div style="display:flex;gap:.6rem;flex-wrap:wrap"><button class="primary" onclick="location.reload()">Play again</button><button class="ghost" id="closeRep">Close</button></div>`);
+    $("closeRep").addEventListener("click", closeOverlay);
+  } catch (e) { toast(e.message, true); closeOverlay(); }
+}
+
+// ---------- keyboard ----------
+
+document.addEventListener("keydown", (e) => {
+  if ($("match").hidden || e.target.matches("input, select, textarea") || !$("overlay").hidden) return;
+  if (e.code === "Space") { e.preventDefault(); if (S.game && !S.game.result) setPlaying(!S.playing); }
+  const k = "12345".indexOf(e.key);
+  const L = S.game && S.game.live;
+  if (k >= 0 && L && L.human_batting) {
+    const striker = L.crease.find((b) => b.on_strike);
+    if (striker) sendOrders({ aggression: { [striker.name]: LEVELS[k] } });
+  }
+});
 $("newBtn").addEventListener("click", () => location.reload());
-loadPresets().catch((e) => toast(`Could not load matches: ${e.message}`));
+initHome().catch((e) => toast(`Could not load: ${e.message}`, true));

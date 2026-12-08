@@ -1,0 +1,87 @@
+# Project log
+
+Decisions, checks and results, newest last. Numbers come from runs that can be
+repeated with the commands shown.
+
+## 2026-12-06 Direction
+
+Post-train a model to captain a T20 match in a simulator fitted to real
+ball-by-ball data. A simulator grades every decision automatically (change in
+win probability), which suits both SFT labels and RL rewards. Track:
+`ft-gpt-oss` (`openai/gpt-oss-20b`), since Halo has LoRA environment-GRPO recipes
+for it. The model may change once the baseline shows where improvement is possible.
+
+## 2026-12-06/07 IPL prototype engine and validation (CSK finals)
+
+Ball model: league rates per competition, season, innings and phase; batting
+position and settling-in factors per phase; empirical-Bayes batter and bowler
+factors fitted only on matches before the simulated date.
+
+Checks fixed in `docs/simulator_design.md` before fitting, and what happened:
+
+1. First run: the 2021 final passed; the 2023 final failed badly (scoring era,
+   and the replay held chase intent at "normal"). Fixed with per-season league
+   rates and a chase-aware default intent.
+2. First-innings totals still sat at the 97th percentile. A season-wide check
+   showed simulated death overs about 19% low. The ball model itself
+   under-predicted real death balls (8.4 vs 9.1 runs an over). Cause: league
+   rates pooled across innings, and one settling-in curve for every phase. Fixed
+   with per-innings rates and phase-specific position and settling factors.
+3. The season-wide check then still read 7% low. Cause: every match in the check
+   reused the same 20 seeds (effective sample of about 20 innings). With
+   distinct seeds: 2021 −3.3%, 2023 −2.8% (pass, threshold 5%).
+4. With form on the day added later (game layer, below), the replays of both
+   finals pass every check: real first-innings totals at the 92.8th and 92.1st
+   percentiles, chases at the 36th and 84th, all six phases inside the 90% bands
+   (`python3 -m cricket_captain.replay --n 2000`). Form was added for the game,
+   not tuned to pass these checks.
+
+Known bias: simulated scoring runs about 3% low.
+
+## 2026-12-07 Game redesign: India v South Africa, 2024 World Cup final
+
+Srini's design: the player manages a team. Squad of 15 each (opponent's 15
+visible, their XI hidden until the toss), pick an XI for the conditions, set
+roles and the batting order, toss, then steer the match live: an aggression
+setting per batter, a bowling plan with a plan and field per bowler, and
+choosing the next batter after each wicket. Chance events and day form vary the
+execution. The same decisions are exposed as JSON for a model.
+
+Data: Cricsheet IPL plus T20Is between full members (684 matches, 154k legal
+balls before the final). Player ratings are relative to the competition and
+season they were earned in; the simulation plays at the scoring level of the
+2024 World Cup before the final (15 full-member matches).
+
+Hand-set, not fitted (`mechanics.py`, `squads.py`): batting hands and bowling
+styles; aggression, plan and field effects; matchups (spin turning away or
+into the bat, left-arm angle); pitch and dew; form on the day; dropped catches
+and overthrows; dismissal-type shifts. Principle: the data already contains
+typical captaincy and the tournament's usual conditions, so every default is
+exactly neutral and the knobs describe deviations from typical.
+
+Calibration (real full-member matches at the 2024 World Cup: first innings 145
+runs, 7.6 wickets). Simulated India v South Africa with real XIs, 300 matches:
+
+| Version | First innings | Wickets |
+|---|---|---|
+| First build | 120.2 | 8.81 |
+| Neutral defaults, pitch relative to the tournament, mean-neutral form | 135.7 | 7.58 |
+| Captains decide without seeing hidden form | 140.7 | 7.44 |
+| Unknown form skips the form adjustment entirely | 141.4 | 7.38 |
+
+Bugs found this way: the AI captain attacked by default and used attacking
+fields, double counting behaviour already in the data; the slow-pitch knob
+double counted the tournament's own conditions; form was not mean-neutral; the
+AI picked bowlers using hidden form; projections shown to captains used a biased
+"average form".
+
+Captain's report: each logged human decision (bowler choice, new batter,
+aggression change) is replayed from a snapshot with every alternative (60
+rollouts each, common random numbers) to rank the options, then the chosen and
+best options are re-measured on 120 fresh rollouts so the best option is not
+flattered by noise.
+
+Tests: `python3 -m unittest discover -s cricket_captain/tests -t .` (34 tests,
+including full matches through the HTTP API and the calibration band).
+
+Uncertain attributes to check: Marco Jansen's and Bjorn Fortuin's batting hands.
