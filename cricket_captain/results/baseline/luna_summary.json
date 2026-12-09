@@ -1,0 +1,828 @@
+{
+  "policy": "chat:openai/gpt-5.6-luna",
+  "cups": 3,
+  "cup_wins": 1,
+  "cup_win_rate": 0.333,
+  "cup_win_ci95": [
+    0.061,
+    0.792
+  ],
+  "stage_reached": {
+    "Final": 1,
+    "Champions": 1,
+    "Semi-final": 1
+  },
+  "matches": 14,
+  "match_win_rate": 0.714,
+  "decisions": {
+    "xi": 14,
+    "bowling": 254,
+    "batting": 238,
+    "new_batter": 78,
+    "toss": 3
+  },
+  "invalid": {
+    "bowling": 2,
+    "new_batter": 10,
+    "batting": 6
+  },
+  "invalid_rate": 0.0307,
+  "usage": {
+    "calls": 587,
+    "prompt_tokens": 458259,
+    "completion_tokens": 110778
+  },
+  "seconds": 1930.0,
+  "empty_replies": 0,
+  "call_errors": 0,
+  "cup_results": [
+    {
+      "seed": 1000,
+      "champion": "AUS",
+      "india_reached": "Final",
+      "matches": {
+        "s8-1": {
+          "a": "USA",
+          "b": "SA",
+          "winner": "SA",
+          "text": "South Africa won by 70 runs",
+          "scores": {
+            "SA": "178/7 (20.0)",
+            "USA": "108 (16.2)"
+          },
+          "toss": {
+            "winner": "SA",
+            "choice": "bat"
+          },
+          "batting_first": "SA",
+          "super_over": null,
+          "human": false
+        },
+        "s8-2": {
+          "a": "ENG",
+          "b": "WI",
+          "winner": "WI",
+          "text": "Match tied. West Indies won the super over (7/0 v 3/0)",
+          "scores": {
+            "ENG": "188/5 (20.0)",
+            "WI": "188/9 (20.0)"
+          },
+          "toss": {
+            "winner": "ENG",
+            "choice": "bat"
+          },
+          "batting_first": "ENG",
+          "super_over": "7/0 v 3/0",
+          "human": false
+        },
+        "s8-3": {
+          "a": "AFG",
+          "b": "IND",
+          "winner": "AFG",
+          "text": "Afghanistan won by 41 runs",
+          "scores": {
+            "AFG": "187/7 (20.0)",
+            "IND": "146 (20.0)"
+          },
+          "toss": {
+            "winner": "AFG",
+            "choice": "bat"
+          },
+          "batting_first": "AFG",
+          "super_over": null,
+          "human": true
+        },
+        "s8-4": {
+          "a": "AUS",
+          "b": "BAN",
+          "winner": "AUS",
+          "text": "Australia won by 209 runs",
+          "scores": {
+            "AUS": "264/2 (20.0)",
+            "BAN": "55 (12.0)"
+          },
+          "toss": {
+            "winner": "AUS",
+            "choice": "bat"
+          },
+          "batting_first": "AUS",
+          "super_over": null,
+          "human": false
+        },
+        "s8-5": {
+          "a": "ENG",
+          "b": "SA",
+          "winner": "SA",
+          "text": "South Africa won by 87 runs",
+          "scores": {
+            "SA": "197/4 (20.0)",
+            "ENG": "110 (11.3)"
+          },
+          "toss": {
+            "winner": "SA",
+            "choice": "bat"
+          },
+          "batting_first": "SA",
+          "super_over": null,
+          "human": false
+        },
+        "s8-6": {
+          "a": "USA",
+          "b": "WI",
+          "winner": "WI",
+          "text": "West Indies won by 2 wickets",
+          "scores": {
+            "USA": "92 (17.2)",
+            "WI": "96/8 (20.0)"
+          },
+          "toss": {
+            "winner": "USA",
+            "choice": "bat"
+          },
+          "batting_first": "USA",
+          "super_over": null,
+          "human": false
+        },
+        "s8-7": {
+          "a": "IND",
+          "b": "BAN",
+          "winner": "IND",
+          "text": "India won by 6 wickets (15 balls left)",
+          "scores": {
+            "BAN": "154/7 (20.0)",
+            "IND": "159/4 (17.3)"
+          },
+          "toss": {
+            "winner": "BAN",
+            "choice": "bat"
+          },
+          "batting_first": "BAN",
+          "super_over": null,
+          "human": true
+        },
+        "s8-8": {
+          "a": "AFG",
+          "b": "AUS",
+          "winner": "AUS",
+          "text": "Australia won by 39 runs",
+          "scores": {
+            "AUS": "150 (19.3)",
+            "AFG": "111 (19.0)"
+          },
+          "toss": {
+            "winner": "AUS",
+            "choice": "bat"
+          },
+          "batting_first": "AUS",
+          "super_over": null,
+          "human": false
+        },
+        "s8-9": {
+          "a": "USA",
+          "b": "ENG",
+          "winner": "USA",
+          "text": "USA won by 72 runs",
+          "scores": {
+            "USA": "155/7 (20.0)",
+            "ENG": "83 (17.0)"
+          },
+          "toss": {
+            "winner": "USA",
+            "choice": "bat"
+          },
+          "batting_first": "USA",
+          "super_over": null,
+          "human": false
+        },
+        "s8-10": {
+          "a": "WI",
+          "b": "SA",
+          "winner": "SA",
+          "text": "South Africa won by 6 wickets (11 balls left)",
+          "scores": {
+            "WI": "203/8 (20.0)",
+            "SA": "204/4 (18.1)"
+          },
+          "toss": {
+            "winner": "WI",
+            "choice": "bat"
+          },
+          "batting_first": "WI",
+          "super_over": null,
+          "human": false
+        },
+        "s8-11": {
+          "a": "AUS",
+          "b": "IND",
+          "winner": "IND",
+          "text": "India won by 123 runs",
+          "scores": {
+            "IND": "203/6 (20.0)",
+            "AUS": "80 (12.2)"
+          },
+          "toss": {
+            "winner": "IND",
+            "choice": "bat"
+          },
+          "batting_first": "IND",
+          "super_over": null,
+          "human": true
+        },
+        "s8-12": {
+          "a": "AFG",
+          "b": "BAN",
+          "winner": "AFG",
+          "text": "Afghanistan won by 33 runs",
+          "scores": {
+            "AFG": "164/2 (20.0)",
+            "BAN": "131 (19.0)"
+          },
+          "toss": {
+            "winner": "AFG",
+            "choice": "bat"
+          },
+          "batting_first": "AFG",
+          "super_over": null,
+          "human": false
+        },
+        "sf-1": {
+          "a": "SA",
+          "b": "IND",
+          "winner": "IND",
+          "text": "India won by 5 wickets (32 balls left)",
+          "scores": {
+            "SA": "121 (19.5)",
+            "IND": "122/5 (14.4)"
+          },
+          "toss": {
+            "winner": "IND",
+            "choice": "bowl"
+          },
+          "batting_first": "SA",
+          "super_over": null,
+          "human": true
+        },
+        "sf-2": {
+          "a": "AUS",
+          "b": "WI",
+          "winner": "AUS",
+          "text": "Australia won by 3 wickets (1 balls left)",
+          "scores": {
+            "WI": "137 (19.0)",
+            "AUS": "138/7 (19.5)"
+          },
+          "toss": {
+            "winner": "WI",
+            "choice": "bat"
+          },
+          "batting_first": "WI",
+          "super_over": null,
+          "human": false
+        },
+        "final": {
+          "a": "IND",
+          "b": "AUS",
+          "winner": "AUS",
+          "text": "Australia won by 116 runs",
+          "scores": {
+            "AUS": "191/6 (20.0)",
+            "IND": "75 (14.1)"
+          },
+          "toss": {
+            "winner": "AUS",
+            "choice": "bat"
+          },
+          "batting_first": "AUS",
+          "super_over": null,
+          "human": true
+        }
+      }
+    },
+    {
+      "seed": 1001,
+      "champion": "IND",
+      "india_reached": "Champions",
+      "matches": {
+        "s8-1": {
+          "a": "USA",
+          "b": "SA",
+          "winner": "SA",
+          "text": "South Africa won by 95 runs",
+          "scores": {
+            "SA": "221/4 (20.0)",
+            "USA": "126 (14.5)"
+          },
+          "toss": {
+            "winner": "SA",
+            "choice": "bat"
+          },
+          "batting_first": "SA",
+          "super_over": null,
+          "human": false
+        },
+        "s8-2": {
+          "a": "ENG",
+          "b": "WI",
+          "winner": "WI",
+          "text": "West Indies won by 4 wickets (12 balls left)",
+          "scores": {
+            "ENG": "152/9 (20.0)",
+            "WI": "153/6 (18.0)"
+          },
+          "toss": {
+            "winner": "ENG",
+            "choice": "bat"
+          },
+          "batting_first": "ENG",
+          "super_over": null,
+          "human": false
+        },
+        "s8-3": {
+          "a": "AFG",
+          "b": "IND",
+          "winner": "IND",
+          "text": "India won by 9 wickets (21 balls left)",
+          "scores": {
+            "AFG": "131/4 (20.0)",
+            "IND": "133/1 (16.3)"
+          },
+          "toss": {
+            "winner": "AFG",
+            "choice": "bat"
+          },
+          "batting_first": "AFG",
+          "super_over": null,
+          "human": true
+        },
+        "s8-4": {
+          "a": "AUS",
+          "b": "BAN",
+          "winner": "AUS",
+          "text": "Australia won by 8 wickets (6 balls left)",
+          "scores": {
+            "BAN": "160/7 (20.0)",
+            "AUS": "163/2 (19.0)"
+          },
+          "toss": {
+            "winner": "BAN",
+            "choice": "bat"
+          },
+          "batting_first": "BAN",
+          "super_over": null,
+          "human": false
+        },
+        "s8-5": {
+          "a": "ENG",
+          "b": "SA",
+          "winner": "ENG",
+          "text": "England won by 6 wickets (7 balls left)",
+          "scores": {
+            "SA": "172/9 (20.0)",
+            "ENG": "177/4 (18.5)"
+          },
+          "toss": {
+            "winner": "SA",
+            "choice": "bat"
+          },
+          "batting_first": "SA",
+          "super_over": null,
+          "human": false
+        },
+        "s8-6": {
+          "a": "USA",
+          "b": "WI",
+          "winner": "WI",
+          "text": "West Indies won by 120 runs",
+          "scores": {
+            "WI": "207/7 (20.0)",
+            "USA": "87 (14.2)"
+          },
+          "toss": {
+            "winner": "WI",
+            "choice": "bat"
+          },
+          "batting_first": "WI",
+          "super_over": null,
+          "human": false
+        },
+        "s8-7": {
+          "a": "IND",
+          "b": "BAN",
+          "winner": "IND",
+          "text": "India won by 5 wickets (19 balls left)",
+          "scores": {
+            "BAN": "103 (17.5)",
+            "IND": "106/5 (16.5)"
+          },
+          "toss": {
+            "winner": "BAN",
+            "choice": "bat"
+          },
+          "batting_first": "BAN",
+          "super_over": null,
+          "human": true
+        },
+        "s8-8": {
+          "a": "AFG",
+          "b": "AUS",
+          "winner": "AUS",
+          "text": "Australia won by 39 runs",
+          "scores": {
+            "AUS": "177/8 (20.0)",
+            "AFG": "138 (18.1)"
+          },
+          "toss": {
+            "winner": "AUS",
+            "choice": "bat"
+          },
+          "batting_first": "AUS",
+          "super_over": null,
+          "human": false
+        },
+        "s8-9": {
+          "a": "USA",
+          "b": "ENG",
+          "winner": "ENG",
+          "text": "England won by 9 wickets (26 balls left)",
+          "scores": {
+            "USA": "107 (18.5)",
+            "ENG": "108/1 (15.4)"
+          },
+          "toss": {
+            "winner": "USA",
+            "choice": "bat"
+          },
+          "batting_first": "USA",
+          "super_over": null,
+          "human": false
+        },
+        "s8-10": {
+          "a": "WI",
+          "b": "SA",
+          "winner": "WI",
+          "text": "West Indies won by 190 runs",
+          "scores": {
+            "WI": "247/4 (20.0)",
+            "SA": "57 (9.1)"
+          },
+          "toss": {
+            "winner": "WI",
+            "choice": "bat"
+          },
+          "batting_first": "WI",
+          "super_over": null,
+          "human": false
+        },
+        "s8-11": {
+          "a": "AUS",
+          "b": "IND",
+          "winner": "IND",
+          "text": "India won by 9 wickets (29 balls left)",
+          "scores": {
+            "AUS": "100 (17.2)",
+            "IND": "105/1 (15.1)"
+          },
+          "toss": {
+            "winner": "AUS",
+            "choice": "bat"
+          },
+          "batting_first": "AUS",
+          "super_over": null,
+          "human": true
+        },
+        "s8-12": {
+          "a": "AFG",
+          "b": "BAN",
+          "winner": "AFG",
+          "text": "Afghanistan won by 71 runs",
+          "scores": {
+            "AFG": "145/9 (20.0)",
+            "BAN": "74 (16.5)"
+          },
+          "toss": {
+            "winner": "AFG",
+            "choice": "bat"
+          },
+          "batting_first": "AFG",
+          "super_over": null,
+          "human": false
+        },
+        "sf-1": {
+          "a": "WI",
+          "b": "AUS",
+          "winner": "WI",
+          "text": "West Indies won by 94 runs",
+          "scores": {
+            "WI": "169/7 (20.0)",
+            "AUS": "75 (13.3)"
+          },
+          "toss": {
+            "winner": "AUS",
+            "choice": "bowl"
+          },
+          "batting_first": "WI",
+          "super_over": null,
+          "human": false
+        },
+        "sf-2": {
+          "a": "IND",
+          "b": "ENG",
+          "winner": "IND",
+          "text": "India won by 4 wickets (21 balls left)",
+          "scores": {
+            "ENG": "106 (17.5)",
+            "IND": "107/6 (16.3)"
+          },
+          "toss": {
+            "winner": "ENG",
+            "choice": "bat"
+          },
+          "batting_first": "ENG",
+          "super_over": null,
+          "human": true
+        },
+        "final": {
+          "a": "WI",
+          "b": "IND",
+          "winner": "IND",
+          "text": "India won by 9 wickets (78 balls left)",
+          "scores": {
+            "WI": "51 (16.4)",
+            "IND": "52/1 (7.0)"
+          },
+          "toss": {
+            "winner": "WI",
+            "choice": "bat"
+          },
+          "batting_first": "WI",
+          "super_over": null,
+          "human": true
+        }
+      }
+    },
+    {
+      "seed": 1002,
+      "champion": "WI",
+      "india_reached": "Semi-final",
+      "matches": {
+        "s8-1": {
+          "a": "USA",
+          "b": "SA",
+          "winner": "SA",
+          "text": "South Africa won by 3 wickets (6 balls left)",
+          "scores": {
+            "USA": "186/8 (20.0)",
+            "SA": "188/7 (19.0)"
+          },
+          "toss": {
+            "winner": "USA",
+            "choice": "bat"
+          },
+          "batting_first": "USA",
+          "super_over": null,
+          "human": false
+        },
+        "s8-2": {
+          "a": "ENG",
+          "b": "WI",
+          "winner": "WI",
+          "text": "West Indies won by 6 wickets (24 balls left)",
+          "scores": {
+            "ENG": "140 (18.3)",
+            "WI": "141/4 (16.0)"
+          },
+          "toss": {
+            "winner": "ENG",
+            "choice": "bat"
+          },
+          "batting_first": "ENG",
+          "super_over": null,
+          "human": false
+        },
+        "s8-3": {
+          "a": "AFG",
+          "b": "IND",
+          "winner": "IND",
+          "text": "India won by 135 runs",
+          "scores": {
+            "IND": "166/4 (20.0)",
+            "AFG": "31 (10.3)"
+          },
+          "toss": {
+            "winner": "IND",
+            "choice": "bat"
+          },
+          "batting_first": "IND",
+          "super_over": null,
+          "human": true
+        },
+        "s8-4": {
+          "a": "AUS",
+          "b": "BAN",
+          "winner": "AUS",
+          "text": "Australia won by 6 wickets (21 balls left)",
+          "scores": {
+            "BAN": "132 (20.0)",
+            "AUS": "137/4 (16.3)"
+          },
+          "toss": {
+            "winner": "BAN",
+            "choice": "bat"
+          },
+          "batting_first": "BAN",
+          "super_over": null,
+          "human": false
+        },
+        "s8-5": {
+          "a": "ENG",
+          "b": "SA",
+          "winner": "SA",
+          "text": "South Africa won by 9 wickets (11 balls left)",
+          "scores": {
+            "ENG": "149 (19.4)",
+            "SA": "152/1 (18.1)"
+          },
+          "toss": {
+            "winner": "ENG",
+            "choice": "bat"
+          },
+          "batting_first": "ENG",
+          "super_over": null,
+          "human": false
+        },
+        "s8-6": {
+          "a": "USA",
+          "b": "WI",
+          "winner": "USA",
+          "text": "USA won by 81 runs",
+          "scores": {
+            "USA": "160/8 (20.0)",
+            "WI": "79 (14.5)"
+          },
+          "toss": {
+            "winner": "USA",
+            "choice": "bat"
+          },
+          "batting_first": "USA",
+          "super_over": null,
+          "human": false
+        },
+        "s8-7": {
+          "a": "IND",
+          "b": "BAN",
+          "winner": "BAN",
+          "text": "Bangladesh won by 1 run",
+          "scores": {
+            "BAN": "165/7 (20.0)",
+            "IND": "164/9 (20.0)"
+          },
+          "toss": {
+            "winner": "BAN",
+            "choice": "bat"
+          },
+          "batting_first": "BAN",
+          "super_over": null,
+          "human": true
+        },
+        "s8-8": {
+          "a": "AFG",
+          "b": "AUS",
+          "winner": "AUS",
+          "text": "Australia won by 59 runs",
+          "scores": {
+            "AUS": "170/8 (20.0)",
+            "AFG": "111 (16.2)"
+          },
+          "toss": {
+            "winner": "AUS",
+            "choice": "bat"
+          },
+          "batting_first": "AUS",
+          "super_over": null,
+          "human": false
+        },
+        "s8-9": {
+          "a": "USA",
+          "b": "ENG",
+          "winner": "ENG",
+          "text": "England won by 67 runs",
+          "scores": {
+            "ENG": "174/7 (20.0)",
+            "USA": "107 (16.5)"
+          },
+          "toss": {
+            "winner": "ENG",
+            "choice": "bat"
+          },
+          "batting_first": "ENG",
+          "super_over": null,
+          "human": false
+        },
+        "s8-10": {
+          "a": "WI",
+          "b": "SA",
+          "winner": "WI",
+          "text": "West Indies won by 30 runs",
+          "scores": {
+            "WI": "179/8 (20.0)",
+            "SA": "149 (18.1)"
+          },
+          "toss": {
+            "winner": "WI",
+            "choice": "bat"
+          },
+          "batting_first": "WI",
+          "super_over": null,
+          "human": false
+        },
+        "s8-11": {
+          "a": "AUS",
+          "b": "IND",
+          "winner": "IND",
+          "text": "India won by 1 wickets (2 balls left)",
+          "scores": {
+            "AUS": "151/9 (20.0)",
+            "IND": "152/9 (19.4)"
+          },
+          "toss": {
+            "winner": "AUS",
+            "choice": "bat"
+          },
+          "batting_first": "AUS",
+          "super_over": null,
+          "human": true
+        },
+        "s8-12": {
+          "a": "AFG",
+          "b": "BAN",
+          "winner": "BAN",
+          "text": "Bangladesh won by 7 wickets (2 balls left)",
+          "scores": {
+            "AFG": "129/8 (20.0)",
+            "BAN": "133/3 (19.4)"
+          },
+          "toss": {
+            "winner": "AFG",
+            "choice": "bat"
+          },
+          "batting_first": "AFG",
+          "super_over": null,
+          "human": false
+        },
+        "sf-1": {
+          "a": "SA",
+          "b": "AUS",
+          "winner": "SA",
+          "text": "South Africa won by 91 runs",
+          "scores": {
+            "SA": "174/7 (20.0)",
+            "AUS": "83 (13.2)"
+          },
+          "toss": {
+            "winner": "AUS",
+            "choice": "bowl"
+          },
+          "batting_first": "SA",
+          "super_over": null,
+          "human": false
+        },
+        "sf-2": {
+          "a": "IND",
+          "b": "WI",
+          "winner": "WI",
+          "text": "West Indies won by 55 runs",
+          "scores": {
+            "WI": "142 (18.2)",
+            "IND": "87 (15.5)"
+          },
+          "toss": {
+            "winner": "WI",
+            "choice": "bat"
+          },
+          "batting_first": "WI",
+          "super_over": null,
+          "human": true
+        },
+        "final": {
+          "a": "SA",
+          "b": "WI",
+          "winner": "WI",
+          "text": "West Indies won by 114 runs",
+          "scores": {
+            "WI": "218/6 (20.0)",
+            "SA": "104 (13.3)"
+          },
+          "toss": {
+            "winner": "WI",
+            "choice": "bat"
+          },
+          "batting_first": "WI",
+          "super_over": null,
+          "human": false
+        }
+      }
+    }
+  ],
+  "seed": 1000,
+  "synced": true
+}

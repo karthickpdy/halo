@@ -69,6 +69,29 @@ class Pipeline(unittest.TestCase):
         self.assertTrue(refused)
         self.assertIn("not one of the options", refused[0]["error"])
 
+    def test_a_recorded_trace_replays_exactly_and_divergence_is_caught(self):
+        import os
+        import tempfile
+        pol = L.RandomPolicy(3)                  # random answers: a replay must reproduce them exactly
+        summary, trace = L.run_cups(pol, cups=1, seed=40)
+        self.assertTrue(all("cup_seed" in r and "fixture" in r and "seq" in r for r in trace))
+        path = os.path.join(tempfile.mkdtemp(), "trace.jsonl")
+        with open(path, "w") as f:
+            for r in trace:
+                f.write(json.dumps(r) + "\n")
+        again, _ = L.replay(path, cups=1, seed=40)
+        self.assertEqual(again["cup_results"], summary["cup_results"])
+        # change one batting reply: the game must diverge and the replay must say so
+        k = next(i for i, r in enumerate(trace) if r["kind"] == "batting" and r.get("valid") and i > 30)
+        levels = trace[k]["action"]["aggression"]
+        trace[k]["reply"] = json.dumps({"aggression": {b: ("block" if v != "block" else "hit_out")
+                                                       for b, v in levels.items()}})
+        with open(path, "w") as f:
+            for r in trace:
+                f.write(json.dumps(r) + "\n")
+        with self.assertRaises(L.ReplayMismatch):
+            L.replay(path, cups=1, seed=40)
+
     def test_prompts_carry_the_decision_and_its_options(self):
         trace = []
         self.play(L.RulesPolicy(), 6, trace)

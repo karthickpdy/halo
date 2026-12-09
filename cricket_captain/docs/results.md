@@ -1,0 +1,118 @@
+# Results: how good are language models as T20 captains before training?
+
+Written for the panel. Every number here comes from files in `results/baseline/` and can be
+regenerated with the commands at the end. Planned work is labelled as planned.
+
+## The task
+
+A model captains India through the 2024 T20 World Cup from the Super 8 (three group matches,
+a semi-final and the final, at the real grounds against the real squads), in a simulator fitted
+to Cricsheet ball-by-ball data. It makes every captain's call from the same information a
+person sees in the web game, replying in JSON:
+
+| Decision | When | Choices |
+|---|---|---|
+| XI and batting order | before each match | 11 of 15 (keeper, at least 5 bowlers) |
+| Toss | when India win it | bat or bowl |
+| Bowler, plan, field | start of every over | legal bowlers x 4 plans x 3 fields, with projected runs and wicket chance for each |
+| Batting aggression | every over, per batter | block, rotate, balanced, attack, hit out, with projections |
+| Next batter | after each wicket | who goes in and how they start |
+
+About 45 decisions a match, 150 to 200 a cup. Every other side is captained by the AI captain:
+hand-written rules (best projected bowler, balanced batting that adapts to the chase), which is
+also the reference a trained model must beat.
+
+## How the simulator was made fair before measuring
+
+- Player ratings use only matches before the Super 8; the scoring level comes from recent
+  T20Is in the Caribbean. Simulated first innings average 162 against 164 in the real Super 8
+  and knockouts.
+- Opponents field the XI they really played (Cricsheet).
+- Tactics were re-tuned so that no option wins everywhere: each non-default plan, field and
+  batting level is a fair trade of runs for wickets in the middle overs (8 runs a wicket).
+  Before this, "attack the stumps", the attacking field and attacking batting each beat the
+  default in every phase, a loophole a trained model would have exploited.
+- Evaluation uses synced dice: each delivery's luck depends only on its place in the match, so
+  two captains on the same seed meet the same luck ball for ball.
+
+## Before training: six models and two references on the same three World Cups
+
+Same 3 World Cups for every captain (seeds 1000-1002, synced dice).
+
+| Captain | Thinking | Cups won | How far India got | India matches won (95% CI) | Invalid replies | Batting attack / defend | Attacking fields | Non-default plans | Cost |
+|---|---|---|---|---|---|---|---|---|---|
+| AI captain (hand-written rules) | - | 1/3 | 1 semi-final, 1 final, 1 champions | 9/14 (64%, 39%-84%) | 0.0% | 9% / 20% | 6% | 0% | - |
+| Random legal answers | - | 0/3 | 2 super 8, 1 semi-final | 5/10 (50%, 24%-76%) | 0.0% | 43% / 40% | 28% | 80% | - |
+| gpt-oss-20b | low | 0/3 | 2 super 8, 1 final | 5/11 (45%, 21%-72%) | 6.0% | 57% / 3% | 25% | 27% | $0.020 |
+| gpt-oss-120b | low | 1/3 | 1 semi-final, 1 final, 1 champions | 11/14 (79%, 52%-92%) | 0.3% | 38% / 16% | 46% | 20% | $0.070 |
+| Gemma 4 26B-A4B | off | 1/3 | 1 super 8, 1 semi-final, 1 champions | 9/12 (75%, 47%-91%) | 0.9% | 68% / 9% | 86% | 75% | $0.043 |
+| Qwen3.5-9B | off | 0/3 | 2 super 8, 1 semi-final | 3/10 (30%, 11%-60%) | 2.8% | 56% / 12% | 86% | 80% | $0.034 |
+| Inkling-2-Small | low | 1/3 | 2 semi-final, 1 champions | 9/13 (69%, 42%-87%) | 0.0% | 37% / 30% | 34% | 69% | $0.228 |
+| GPT-5.6 Luna (reference, not trainable) | low | 1/3 | 1 semi-final, 1 final, 1 champions | 10/14 (71%, 45%-88%) | 3.1% | 34% / 46% | 47% | 91% | $0.225 |
+
+Batting attack / defend: share of batting calls at attack or hit out / at block or rotate.
+Attacking fields and non-default plans: share of overs. Cost at OpenRouter list prices on
+2026-12-09. "Thinking off": Gemma and Qwen think for about 2,000 tokens a call when allowed
+(20+ seconds), so they ran without thinking; the others ran with low reasoning effort.
+
+Per model:
+- gpt-oss-20b: 486 decisions, 378,899 prompt and 65,348 completion tokens; invalid: bowling: bad plan or field: 'balanced', 'balanced' (x9); new_batter: batter 'Hardik Pandya' is not waiting to bat (x2); batting: no valid level for YBK Jaiswal (x2); batting: aggression must be an object of batter: level (x2)
+- gpt-oss-120b: 594 decisions, 501,049 prompt and 68,189 completion tokens; invalid: batting: no valid level for Kuldeep Yadav (x1); xi: Pick a wicketkeeper (x1)
+- Gemma 4 26B-A4B: 532 decisions, 423,676 prompt and 19,815 completion tokens; invalid: bowling: bad plan or field: 'attacking', 'attacking' (x2); xi: unknown player 'Ravichandran Ashwin' (x1); xi: A player is picked twice (x1); new_batter: batter 'Ravi Bishnoi' is not waiting to bat (x1)
+- Qwen3.5-9B: 472 decisions, 381,896 prompt and 15,939 completion tokens; invalid: xi: Pick a wicketkeeper (x4); batting: no valid level for SA Yadav (x2); new_batter: batter 'Rohit Sharma' is not waiting to bat (x1); new_batter: batter 'Rishabh Pant' is not waiting to bat (x1)
+- Inkling-2-Small: 572 decisions, 499,888 prompt and 306,301 completion tokens; invalid: none
+- GPT-5.6 Luna (reference, not trainable): 587 decisions, 458,259 prompt and 110,778 completion tokens; invalid: new_batter: batter 'Shiv Dube' is not waiting to bat (x10); batting: no valid level for S Dube (x6); bowling: bowler 'Shiv Dube' is not one of the options (x2)
+
+
+### What this shows
+
+1. **Three cups cannot rank captains on results.** Random legal answers won 5 of 10 matches
+   here; every interval spans roughly 20% to 90%. Over 60 cups on the same footing, the AI
+   captain won 22% of cups (67% of matches) and random answers 0% (48% of matches): the game
+   rewards good captaincy, but it takes many matches to see it. Results-based comparison needs
+   many more cups (planned, below).
+2. **Reliability differs a lot.** Invalid replies: Inkling-2-Small 0%, gpt-oss-120b 0.3%,
+   Gemma 0.9%, Qwen3.5-9B 2.8%, GPT-5.6 Luna 3.1% (it invented the name "Shiv Dube"),
+   gpt-oss-20b 6.0% (mostly a field value written as the plan). Qwen picked XIs without a
+   wicketkeeper four times in nine.
+3. **Every model plays more aggressively than the rules, and most without regard to the
+   situation.** The AI captain attacks in 9% of batting calls and almost never changes plan
+   or field; the models attack in 34% to 68%. Gemma and Qwen set attacking fields in 86% of
+   overs and non-default plans in 75% to 80%, about as often as random answers (28%, 80%),
+   which suggests the choices are not tied to the state of the game. Since the tactics are now
+   fair trades, indiscriminate aggression does not pay on average.
+4. **Bigger is not reliably better here.** gpt-oss-120b and Gemma did best on results; the
+   reference GPT-5.6 Luna did not clearly beat them, at three to five times the cost.
+
+## How decisions are recorded, checked and replayed
+
+Each decision is one JSON line: cup seed, fixture, innings, over, ball, the exact prompt
+(system and user messages), the raw reply, the parsed action, whether it was valid, the error
+and fallback if not, and the call time. `cup_results` in each summary holds every match of
+every cup (teams, toss, scores, result).
+
+A match is fully determined by its cup seed and the replies, so a recorded run can be rebuilt
+without the model: `ReplayPolicy` feeds the replies back and checks that every prompt equals
+the recorded one, which proves the game state at each decision is identical. All six runs
+replay exactly (3,243 decisions). Changing a single reply makes the replay diverge and stop
+(tested). The same replay gives the exact state at any decision, which is what the training
+reward needs.
+
+## Planned next (not yet done)
+
+- Decision quality, the low-noise measure: replay each recorded decision with every
+  alternative on the same luck and measure the win chance given away per decision (the
+  captain's-report method). Hundreds of decisions per model give tight intervals where match
+  results cannot.
+- A larger results run (about 20 cups per model) for the headline cup-win and match-win rates.
+- Training (SFT on rollout-best decisions, then GRPO rewarded by the same paired comparison),
+  then the same measurements on the trained model.
+
+## Reproduce
+
+```bash
+python3 -m cricket_captain.baseline_report                    # the tables above, from results/baseline
+python3 -m cricket_captain.llm_captain --replay <trace.jsonl> --cups 3 --seed 1000   # rebuild a run (gunzip first)
+python3 -m cricket_captain.llm_captain --policy chat --model openai/gpt-oss-20b --cups 3 --seed 1000 \
+    --env-file .env --trace runs/oss20b.jsonl --confirm-spend   # a new run (paid API calls)
+```

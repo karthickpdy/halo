@@ -309,3 +309,23 @@ What the model does differently (decision log):
 Diagnosed error for training: aggression and attacking fields regardless of the situation
 (wickets in hand, balls left, target). Reward to use: the paired, synced-dice rollout
 comparison already built for the report.
+
+## 2026-12-09 Model sweep before training (Srini approved the spend)
+
+gpt-oss-20b, gpt-oss-120b, Gemma 4 26B-A4B, Qwen3.5-9B, Inkling-2-Small and GPT-5.6 Luna
+(reference) on the same three cups (seeds 1000-1002, synced dice), through OpenRouter. Full
+tables and interpretation: `docs/results.md`; data: `results/baseline/`.
+
+Operational notes: Gemma and Qwen with low reasoning wrote about 2,000 thinking tokens a call
+(Qwen toss call: 22.6 s, 2,183 completion tokens; with thinking off: 0.7 s), so they were
+restarted with thinking off (`reasoning: {enabled: false}`). A first launch failed because zsh
+does not split words in `set -- $pair`; nothing was sent. Total spend about $0.62.
+
+Findings: three cups cannot rank captains on results (random answers won 5/10 matches; all
+intervals about 20-90%). Reliability: invalid replies 0% (Inkling) to 6.0% (gpt-oss-20b).
+Every model attacks far more than the rules captain (34-68% of batting calls against 9%);
+Gemma and Qwen set attacking fields in 86% of overs, about as indiscriminately as random.
+
+Record and replay: traces now carry cup seed, fixture and sequence; summaries carry every
+match of every cup. `ReplayPolicy` rebuilds a run from its replies and checks every prompt;
+all six sweep runs replay exactly (3,243 decisions); a changed reply is caught (test).

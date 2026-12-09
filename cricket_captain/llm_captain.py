@@ -302,6 +302,10 @@ def messages_for(team_name, user):
 
 # ---------- the captain ----------
 
+class ReplayMismatch(Exception):
+    """A replay asked for a different decision (or saw a different prompt) than the trace holds."""
+
+
 class ModelCaptain(Captain):
     """Answers in-match decisions with a text policy, falling back to the AI captain."""
 
@@ -316,6 +320,8 @@ class ModelCaptain(Captain):
         t0 = time.time()
         try:
             reply = self.policy(msgs, ctx)
+        except ReplayMismatch:
+            raise
         except Exception as e:      # a failed call is a missing reply, recorded like a bad one
             reply, ctx["call_error"] = None, f"{type(e).__name__}: {e}"
         rec = {"kind": kind, "team": self.team, "innings": match.inn.number, "over": match.inn.over_number,
@@ -396,6 +402,8 @@ def model_pick_xi(policy, trace):
         t0 = time.time()
         try:
             reply = policy(msgs, ctx)
+        except ReplayMismatch:
+            raise
         except Exception as e:
             reply, rec["call_error"] = None, f"{type(e).__name__}: {e}"
         rec.update(reply=reply, seconds=round(time.time() - t0, 2))
@@ -429,6 +437,8 @@ def model_toss(policy, trace):
         rec = {"kind": "toss", "team": cup.human, "fixture": fx.id, "messages": msgs}
         try:
             reply = policy(msgs, {"kind": "toss", "cup": cup, "fixture": fx})
+        except ReplayMismatch:
+            raise
         except Exception as e:
             reply, rec["call_error"] = None, f"{type(e).__name__}: {e}"
         rec["reply"] = reply
@@ -500,12 +510,36 @@ class RandomPolicy:
         return json.dumps({"batter": r.choice(ctx["options"]), "aggression": r.choice(mx.AGGRESSION)})
 
 
+class ReplayPolicy:
+    """Feeds back the replies recorded in a trace, in order. Matches are fully determined by the
+    cup seed (synced dice) and the replies, so a replay rebuilds every match exactly. With
+    strict=True every prompt must equal the recorded one, which proves the game state at each
+    decision is identical; any divergence raises ReplayMismatch."""
+    name = "replay"
+
+    def __init__(self, records, strict=True):
+        self.records, self.strict, self.i = list(records), strict, 0
+
+    def __call__(self, messages, ctx):
+        if self.i >= len(self.records):
+            raise ReplayMismatch(f"decision {self.i + 1} ({ctx['kind']}) is not in the trace")
+        r = self.records[self.i]
+        self.i += 1
+        if r["kind"] != ctx["kind"]:
+            raise ReplayMismatch(f"decision {self.i}: trace has {r['kind']}, game asks for {ctx['kind']}")
+        if self.strict and r["messages"][-1]["content"] != messages[-1]["content"]:
+            raise ReplayMismatch(f"decision {self.i} ({r['kind']}): the prompt differs from the recorded one")
+        if r.get("call_error"):
+            raise RuntimeError(r["call_error"])
+        return r["reply"]
+
+
 class ChatPolicy:
     """An OpenAI-compatible chat endpoint: OpenRouter by default, or a local vLLM server.
     The API key is read from the environment and never logged."""
 
     def __init__(self, model, base_url="https://openrouter.ai/api/v1", key_env="OPENROUTER_API_KEY",
-                 temperature=1.0, max_tokens=2000, reasoning_effort="low", timeout=180, retries=3):
+                 temperature=1.0, max_tokens=4000, reasoning_effort="low", timeout=180, retries=3):
         self.name = f"chat:{model}"
         self.model, self.base_url, self.key_env = model, base_url.rstrip("/"), key_env
         self.temperature, self.max_tokens, self.effort = temperature, max_tokens, reasoning_effort
@@ -516,7 +550,9 @@ class ChatPolicy:
         key = os.environ.get(self.key_env)
         body = {"model": self.model, "messages": messages, "temperature": self.temperature,
                 "max_tokens": self.max_tokens}
-        if self.effort:
+        if self.effort == "off":
+            body["reasoning"] = {"enabled": False}      # thinking models answer directly
+        elif self.effort:
             body["reasoning"] = {"effort": self.effort}
         headers = {"Content-Type": "application/json"}
         data = {}
@@ -529,6 +565,10 @@ class ChatPolicy:
                     data = json.loads(r.read())
                 break
             except urllib.error.HTTPError as e:
+                if e.code == 400 and "reasoning" in body:
+                    body.pop("reasoning")       # a model without reasoning settings: ask again without
+                    self.effort = None
+                    continue
                 if e.code in (429, 500, 502, 503, 504) and attempt < self.retries:
                     time.sleep(2 ** attempt + random.random())
                     continue
@@ -551,16 +591,43 @@ def run_cups(policy, cups=10, seed=0, synced=True, trace=None):
     """Play `cups` World Cups with `policy` captaining India; returns (summary, trace)."""
     from cricket_captain.tournament import play_cup
     trace = trace if trace is not None else []
-    stages, matches = Counter(), Counter()
+    stages, matches, cup_results = Counter(), Counter(), []
     for k in range(cups):
+        start = len(trace)
         cup = play_cup(seed + k, captain=lambda: ModelCaptain("IND", policy, trace),
                        pick_xi=model_pick_xi(policy, trace), choose=model_toss(policy, trace), synced=synced)
+        fixture = None
+        for i, r in enumerate(trace[start:], start):    # the XI call opens each of India's matches
+            if r["kind"] == "xi":
+                fixture = r["fixture"]
+            r.update(seq=i, cup_seed=seed + k, fixture=r.get("fixture", fixture))
         stages[cup.human_stage()] += 1
+        cup_results.append(cup_record(cup))
         for r in cup.results.values():
             if r["human"]:
                 matches["played"] += 1
                 matches["won"] += r["winner"] == "IND"
-    return summarize(policy, cups, stages, matches, trace), trace
+    summary = summarize(policy, cups, stages, matches, trace)
+    summary.update(seed=seed, synced=synced, cup_results=cup_results)
+    return summary, trace
+
+
+def cup_record(cup):
+    """Every match of one cup: teams, toss, scores, result."""
+    return {"seed": cup.seed, "champion": cup.champion, "india_reached": cup.human_stage(),
+            "matches": {fid: {k: r[k] for k in ("a", "b", "winner", "text", "scores", "toss", "batting_first",
+                                                "super_over", "human")}
+                        for fid, r in cup.results.items()}}
+
+
+def replay(path, cups, seed, strict=True):
+    """Re-run the cups of a recorded trace from its replies; returns (summary, trace)."""
+    records = [json.loads(line) for line in open(path)]
+    pol = ReplayPolicy(records, strict)
+    summary, trace = run_cups(pol, cups, seed)
+    if pol.i != len(records):
+        raise ReplayMismatch(f"the replay used {pol.i} of {len(records)} recorded decisions")
+    return summary, trace
 
 
 def wilson(k, n, z=1.96):
@@ -609,7 +676,17 @@ def main():
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--trace", help="write every decision (prompt, reply, action) to this JSONL file")
     ap.add_argument("--confirm-spend", action="store_true", help="required for --policy chat (paid API calls)")
+    ap.add_argument("--replay", help="re-run the cups of a recorded trace (no model calls) and check every prompt")
     a = ap.parse_args()
+    if a.replay:
+        summary, trace = replay(a.replay, a.cups, a.seed)
+        print(json.dumps(summary, indent=2))
+        print(f"replayed {len(trace)} decisions; every prompt matched the recording")
+        if a.trace:
+            with open(a.trace, "w") as f:
+                for r in trace:
+                    f.write(json.dumps(r) + "\n")
+        return
     if a.policy == "chat":
         if not a.confirm_spend:
             raise SystemExit(f"--policy chat makes paid API calls (about 50 per match, {a.cups} cup(s) is "
