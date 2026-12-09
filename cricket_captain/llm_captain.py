@@ -189,7 +189,8 @@ def prompt_bowling(match, team):
     lines.append(f"\nYou are choosing the bowler for over {inn.over_number + 1} of {inn.overs} "
                  f"({PHASE[inn.phase]}). A bowler may bowl {inn.quota} overs and never two in a row.")
     lines.append("Bowlers you can choose (projection: runs in the over and the chance of at least one wicket, "
-                 "with a mixed plan and balanced field against these batters):")
+                 "with a mixed plan and balanced field against these batters; then the same projection for each "
+                 "plan and each field, as runs/wicket chance):")
     for b in options:
         p = inn.bowling.attrs[b]
         card = inn.bowl_cards.get(b)
@@ -201,6 +202,12 @@ def prompt_bowling(match, team):
         best = f"; best in the {'/'.join(inn.bowling.bowl_roles.get(b, ()))}" if inn.bowling.bowl_roles.get(b) else ""
         lines.append(f"- {p.full} ({style_text(p.bowl)}): {so_far}; about {runs} runs, "
                      f"wicket chance {wk:.0%}; matchups {matchups}{best}")
+        crease = [x for x in (inn.striker, inn.non_striker) if x]
+        plans = ", ".join("{} {}/{:.0%}".format(pl, *match.expected_over(b, aggr, pl, "balanced", crease))
+                          for pl in mx.PLANS)
+        fields = ", ".join("{} {}/{:.0%}".format(f, *match.expected_over(b, aggr, "mix", f, crease))
+                           for f in mx.FIELDS)
+        lines.append(f"    plans (balanced field): {plans}; fields (mix plan): {fields}")
     unavailable = [f"{inn.bowling.attrs[b].full} ({inn.bowler_status(b)})" for b in inn.bowling.bowlers
                    if b not in options and inn.bowler_status(b)]
     if unavailable:
@@ -446,13 +453,12 @@ class RulesPolicy:
     name = "rules"
 
     def __call__(self, messages, ctx):
-        from cricket_captain.game import ai_pick_xi
         from cricket_captain.tournament import toss_choice
         kind, cap = ctx["kind"], DefaultCaptain()
         full = (lambda n: ctx["names"].full[n]) if "names" in ctx else (lambda n: n)
         if kind == "xi":
             cup, fx = ctx["cup"], ctx["fixture"]
-            xi = ai_pick_xi(ctx["squad"], cup.model, cup.conditions(fx).pitch)
+            xi = cup.real_xi(fx, cup.human)         # what the AI side does: the real XI
             obj = {"xi": [full(n) for n in xi]}
         elif kind == "toss":
             obj = {"choice": toss_choice(ctx["cup"].conditions(ctx["fixture"]))}
@@ -564,7 +570,7 @@ def wilson(k, n, z=1.96):
     d = 1 + z * z / n
     c = (p + z * z / (2 * n)) / d
     h = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d
-    return (round(c - h, 3), round(c + h, 3))
+    return (round(max(0.0, c - h), 3), round(min(1.0, c + h), 3))
 
 
 def summarize(policy, cups, stages, matches, trace):

@@ -239,3 +239,47 @@ Found, not yet fixed (realism and interface):
    has just finished and cannot bowl next (UI only; model prompts are correct).
 6. Two run-outs in one India innings and England twice bowled out under 65 in a few dozen
    cups: worth a frequency check, not yet evidence of a bug.
+
+## 2026-12-09 Fixes after the hand-played tournament
+
+What "the AI" is, for the record: the ball model is fitted statistics; the AI captain
+(`DefaultCaptain`) and its team picker are hand-written rules; the language model is what we
+will measure and train. The 24% cup baseline is the rules captain.
+
+1. National-side shrinkage (`ballmodel.py`). Players are shrunk toward their national side's
+   level (fitted from all its players' balls, itself shrunk toward the pool with 2,000
+   pseudo-balls), not toward the pool. Players with no T20I record (IPL only) still shrink
+   toward the pool. USA cup share 6.0% -> 3.8% before the other changes.
+2. Real XIs (Srini: "simplify the AI, use the real 11"). AI sides play the XI they really
+   played in that fixture (Cricsheet), or their latest World Cup XI before the date when the
+   fixture did not happen. Afghanistan (not on Cricsheet) uses a usual XI written from
+   memory. A late replacement not in our 15 (Kyle Mayers) is swapped for a squad player in
+   the same batting role. The final's opponent plays its real XI when conditions are as on
+   the day. The rules picker remains for random conditions and the "suggested XI".
+3. Report: every bowler option is replayed with the plan and field used that over (grades
+   the bowler alone); a plan or field the person set is graded as its own call ("tactics":
+   each plan with the field kept, each field with the plan kept).
+4. Plan and field projections side by side: under each button in the web game, and for each
+   bowler option in the model's bowling prompt (prompt about 600 tokens at the death).
+
+Fix 4 exposed a design flaw in the hand-set tactics: "stumps" and the attacking field beat
+the default in every phase (+0.3 to +0.45 and +0.1 to +0.3 runs an over to the bowling side),
+and batting "attack" beat "balanced" everywhere (+0.8 to +1.1 runs an over). A model trained
+on this would learn to always attack: a loophole, not captaincy. Re-tuned so every
+non-default option is a fair trade in the middle overs at 8 runs a wicket (the AI captain's
+rate), keeping each option's character (block hits fewer boundaries, attack more) and solving
+the remaining term. Each option now varies by about +-0.3 runs an over by phase; which one
+pays depends on what a wicket is worth at that moment. Option values after tuning, per over,
+at an average batter v bowler (runs gained by the side choosing it, wickets at 10/8/4 runs in
+powerplay/middle/death):
+
+| | Powerplay | Middle | Death |
+|---|---|---|---|
+| stumps / wide / short (bowling) | -0.09 / +0.19 / +0.22 | 0 / 0 / 0 | +0.04 / -0.06 / -0.15 |
+| attacking / defensive field | -0.25 / +0.08 | 0 / 0 | +0.08 / +0.04 |
+| block / rotate / attack / hit out (batting) | -0.21 / +0.01 / +0.17 / +0.18 | 0 | +0.41 / -0.17 / -0.24 / -0.31 |
+
+Re-measured (400 cups, seeds 1000-1399): first innings mean 162 (real 164). Cup shares:
+India 27.0, West Indies 21.2, South Africa 17.2, Australia 14.5, England 10.8, Afghanistan
+4.5, Bangladesh 2.8, USA 2.0. Same 60 cups: AI captain via text 13/60 (22%), random answers
+0/60 (match win 48%), so careless captaincy now costs more.

@@ -132,6 +132,11 @@ def live_json(g):
                            "exp_runs": runs, "exp_wicket": wk, "plan": o.plan.get(name),
                            "field": o.field.get(name)})
         out["roster"] = roster
+        if inn.bowler and crease:
+            # each plan (with the current field) and each field (with the current plan) side by side
+            proj = lambda plan, field: dict(zip(("runs", "wicket"), m.expected_over(inn.bowler, plan=plan, field=field)))
+            out["tactics"] = {"plans": {p: proj(p, inn.field) for p in mx.PLANS},
+                              "fields": {f: proj(inn.plan, f) for f in mx.FIELDS}}
         out["next_over"] = nxt
         out["planned"] = o.bowling_plan.get(nxt)
         bad = set(g.conflicts())

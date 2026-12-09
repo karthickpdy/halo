@@ -223,7 +223,7 @@ SQUADS_2024 = {s.short: s for s in (INDIA_2024, SOUTH_AFRICA_2024, AUSTRALIA_202
 # Hand-written attributes I am least sure of: please check.
 TO_CHECK = {
     "SA": ["Marco Jansen bats left?", "Bjorn Fortuin bats left?"],
-    "AFG": ["Fazalhaq Farooqi bats right?", "Fareed Ahmad bats left?", "Nangeyalia Kharote bats left?",
+    "AFG": ["Usual XI in tournament.AFGHANISTAN_XI (written from memory)", "Fazalhaq Farooqi bats right?", "Fareed Ahmad bats left?", "Nangeyalia Kharote bats left?",
             "Noor Ahmad bats right?", "Mohammad Ishaq bats right?"],
     "WI": ["Shamar Joseph bats left?"],
     "USA": ["Shadley van Schalkwyk bats left?", "Nisarg Patel bats left?", "Nosthush Kenjige bats right?"],

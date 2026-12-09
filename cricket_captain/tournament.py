@@ -66,8 +66,58 @@ FIXTURES = [
 ]
 FIXTURE = {f.id: f for f in FIXTURES}
 
+# Afghanistan's matches are not on Cricsheet: their usual 2024 XI, written from memory
+# (please check).
+AFGHANISTAN_XI = ["Rahmanullah Gurbaz", "Ibrahim Zadran", "Azmatullah Omarzai", "Gulbadin Naib",
+                  "Najibullah Zadran", "Mohammad Nabi", "Karim Janat", "Rashid Khan", "Noor Ahmad",
+                  "Naveen-ul-Haq", "Fazalhaq Farooqi"]
+CRICSHEET_TEAM = {"USA": "United States of America"}
+
 _MODEL = None
 _MODEL_LOCK = threading.Lock()
+_WC = None
+
+
+def wc_matches():
+    """The 2024 World Cup matches on Cricsheet (between full members and the USA)."""
+    global _WC
+    if _WC is None:
+        t20i = cricsheet.load_matches("t20i")
+        final = cricsheet.find(t20i, "1415755")
+        _WC = [m for m in t20i if m.event == final.event and m.season == final.season]
+    return _WC
+
+
+def real_xi(squad, date, opponent=None):
+    """The XI a side really played: in this fixture if it happened (same date and opponent),
+    otherwise in its latest World Cup match before `date`. In batting order. A player who is
+    not in our squad of 15 (a late replacement) is swapped for the best squad player in the
+    same batting role. None if there is no real XI to use."""
+    if squad.short == "AFG":
+        return list(AFGHANISTAN_XI)
+    team = CRICSHEET_TEAM.get(squad.short, squad.country)
+    played = [m for m in wc_matches() if team in m.teams and m.date <= date]
+    if not played:
+        return None
+    opp = CRICSHEET_TEAM.get(opponent, squads.SQUADS_2024[opponent].country) if opponent else None
+    same = [m for m in played if m.date == date and opp in m.teams]
+    m = (same or played)[-1]
+    order = []
+    for inn in m.innings:
+        if inn.team == team:
+            order = [n for n in inn.batting_order() if n in m.players[team]]
+    xi = order + [n for n in m.players[team] if n not in order]
+    known = {p.name: p for p in squad.players}
+    out = []
+    for n in xi:
+        if n in known:
+            out.append(n)
+            continue
+        role = next((p.role for p in squad.players if p.name == n), None)
+        spare = [p for p in squad.players if p.name not in xi and p.name not in out]
+        same_role = [p for p in spare if role is None or p.role == role] or spare
+        out.append(same_role[0].name)
+    return out if not squads.validate_xi(squad, out) else None
 
 
 def cup_model():
@@ -190,6 +240,12 @@ class Cup:
     def conditions(self, fx):
         return squads.VENUES[fx.venue]
 
+    def real_xi(self, fx, team):
+        a, b = self.teams(fx)
+        opp = b if team == a else a
+        return real_xi(self.squads[team], fx.date, opp) or ai_pick_xi(self.squads[team], self.model,
+                                                                     self.conditions(fx).pitch)
+
     def match_seed(self, fx):
         return random.Random(f"cup:{self.seed}:{fx.id}").randrange(1_000_000)
 
@@ -200,7 +256,8 @@ class Cup:
         a, b = self.teams(fx)
         cond = self.conditions(fx)
         seed = self.match_seed(fx)
-        xis = {t: (pick_xi(self, fx, t) if pick_xi else None) or ai_pick_xi(self.squads[t], self.model, cond.pitch)
+        # The AI sides play the XI they really played; a captain that supplies pick_xi picks its own.
+        xis = {t: (pick_xi(self, fx, t) if pick_xi else None) or self.real_xi(fx, t)
                for t in (a, b)}
         rng = random.Random(f"toss:{seed}")
         winner = rng.choice([a, b])
@@ -274,7 +331,9 @@ class Cup:
         return squads.Scenario(
             f"cup:{self.id}:{fx.id}", f"{self.squads[self.human].country} v {self.squads[opp].country}",
             f"{TITLE} {fx.stage}, {cond.venue.split(', ')[-1]}", None,
-            self.squads[self.human], self.squads[opp], cond, f"In 2024: {fx.real}", {})
+            self.squads[self.human], self.squads[opp], cond, f"In 2024: {fx.real}",
+            {self.squads[self.human].country: self.real_xi(fx, self.human),
+             self.squads[opp].country: self.real_xi(fx, opp)})
 
     # ----- for the browser -----
 

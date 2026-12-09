@@ -34,24 +34,31 @@ FIELD_TEXT = {
 }
 
 #                 0     1     2     3     4     6     W     bye
+# Every non-default option is a fair trade of runs for wickets in the middle overs, at about 8
+# runs a wicket (the rate the AI captain uses): no option is better everywhere. Which one pays
+# depends on what a wicket is worth at that moment: wickets in hand, balls left, the target.
+# Tuned 2026-12-09 after a hand-played tournament showed "stumps", the attacking field and
+# "attack" each beat the default in every phase. Boundary character is hand-set; the remaining
+# term (wicket risk for batting, boundaries for bowling) is solved for the fair trade.
+#                 0      1      2      3      4      6      W      bye
 AGG_KNOB = {
-    "block":    (1.30, 1.00, 0.90, 0.90, 0.55, 0.35, 0.55, 1.0),
-    "rotate":   (0.85, 1.30, 1.15, 1.00, 0.75, 0.55, 0.75, 1.0),
+    "block":    (1.22, 1.00, 0.92, 0.90, 0.75, 0.50, 0.268, 1.0),
+    "rotate":   (0.85, 1.30, 1.15, 1.00, 0.75, 0.55, 0.596, 1.0),
     "balanced": (1.0,) * 8,
-    "attack":   (0.85, 0.90, 1.00, 1.00, 1.30, 1.60, 1.45, 1.0),
-    "hit_out":  (0.80, 0.75, 0.90, 1.00, 1.50, 2.20, 2.10, 1.0),
+    "attack":   (0.85, 0.90, 1.00, 1.00, 1.30, 1.60, 1.785, 1.0),
+    "hit_out":  (0.80, 0.75, 0.90, 1.00, 1.50, 2.20, 2.428, 1.0),
 }
 PLAN_KNOB = {
-    "stumps": (1.00, 1.00, 0.95, 1.00, 1.05, 1.00, 1.12, 1.1),
-    "wide":   (1.10, 1.08, 1.00, 1.00, 0.90, 0.85, 0.85, 1.0),
-    "short":  (1.10, 0.90, 0.90, 1.00, 0.95, 1.30, 1.15, 1.0),
+    "stumps": (1.00, 1.00, 0.95, 1.00, 1.136, 1.136, 1.15, 1.1),   # full and straight: bowled, lbw, straight hits
+    "wide":   (1.08, 1.08, 1.00, 1.00, 0.820, 0.820, 0.80, 1.0),   # wide yorkers: hard to hit, few wickets, wides
+    "short":  (1.10, 0.90, 0.90, 1.00, 0.950, 1.300, 1.18, 1.0),   # bouncers: catches or sixes
     "mix":    (1.0,) * 8,
 }
-PLAN_WIDES = {"stumps": 0.8, "wide": 1.7, "short": 1.2, "mix": 1.0}
+PLAN_WIDES = {"stumps": 0.8, "wide": 1.6, "short": 1.2, "mix": 1.0}
 FIELD_KNOB = {
-    "attacking": (1.00, 0.92, 0.95, 1.00, 1.12, 1.00, 1.15, 1.0),
+    "attacking": (1.00, 0.92, 0.95, 1.00, 1.262, 1.000, 1.15, 1.0),  # catchers in, gaps in the ring
     "balanced":  (1.0,) * 8,
-    "defensive": (0.95, 1.10, 1.10, 1.00, 0.82, 0.95, 0.88, 1.0),
+    "defensive": (0.95, 1.12, 1.12, 1.00, 0.843, 0.872, 0.85, 1.0),  # boundary riders out
 }
 # Short balls punish hitters who swing, and reward bowlers against blockers.
 SHORT_VS_HITTER = (1.0, 1.0, 1.0, 1.0, 1.0, 1.15, 1.15, 1.0)

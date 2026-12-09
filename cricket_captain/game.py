@@ -208,7 +208,13 @@ class Lobby:
                                   "Conditions drawn at random for this match")
         self.conditions = c
         self.model = model or model_for(self.scenario)
-        self.ai_xi = ai_pick_xi(self.scenario.opponent, self.model, c.pitch)
+        # The opponent plays its real XI when the conditions are as on the day; otherwise the
+        # rules pick one for the conditions drawn.
+        real = self.scenario.real_xi.get(self.scenario.opponent.country)
+        if conditions == "real" and real and not squads.validate_xi(self.scenario.opponent, real):
+            self.ai_xi = list(real)
+        else:
+            self.ai_xi = ai_pick_xi(self.scenario.opponent, self.model, c.pitch)
         self.suggested_xi = ai_pick_xi(self.scenario.human, self.model, c.pitch)
         self.toss = None            # {"won": bool, "call": str, "coin": str, "ai_choice": str|None}
         self.sheet = None
@@ -340,7 +346,16 @@ class Game:
                 before = len(self.captains[self.human].fallbacks) if team == self.human else 0
                 self.captains[team].decide(m, kind)
                 if team == self.human and kind == "bowling":
-                    self.log[-1]["choice"] = m.inn.bowler
+                    e = self.log[-1]
+                    e["plan"], e["field"] = m.inn.plan, m.inn.field
+                    e["choice"] = m.inn.bowler
+                    o = self.orders
+                    if o.plan.get(m.inn.bowler) or o.field.get(m.inn.bowler):
+                        # The person chose this bowler's plan or field: grade that as its own call,
+                        # with the bowler fixed, separately from the choice of bowler.
+                        self.log.append({**{k: v for k, v in e.items() if k not in ("choice", "grade")},
+                                         "kind": "tactics", "bowler": m.inn.bowler,
+                                         "choice": f"{m.inn.plan}|{m.inn.field}"})
                     fb = self.captains[self.human].fallbacks[before:]
                     for inn_no, over, wanted, reason in fb:
                         self.notices.append(f"Over {over + 1}: {m.inn.bowling.display(wanted)} {reason}, "
@@ -510,8 +525,11 @@ class Game:
             g = e["grade"]
             m = e["snapshot"]
             team = m.teams[self.human]
-            name = (lambda x: x.replace("_", " ")) if e["kind"] == "aggression" else team.display
+            name = {"aggression": lambda x: x.replace("_", " "),
+                    "tactics": lambda x: "{} plan, {} field".format(*x.split("|"))}.get(e["kind"], team.display)
             label = {"bowling": f"Over {e['over'] + 1}: bowled {team.display(e['choice'])}",
+                     "tactics": f"Over {e['over'] + 1}: {team.display(e.get('bowler', ''))} with "
+                                f"{name(e['choice'])}",
                      "new_batter": f"At {m.inn.runs}/{m.inn.wickets}: sent in {team.display(e['choice'])}",
                      "aggression": f"Over {e['over'] + 1}: set {team.display(e.get('batter', ''))} to "
                                    f"{e['choice'].replace('_', ' ')}"}[e["kind"]]
@@ -543,6 +561,9 @@ def options_for(entry):
     if entry["kind"] == "new_batter":
         waiting = snap.inn.yet_to_bat
         return [entry["choice"]] + [p for p in waiting if p != entry["choice"]][:4]
+    if entry["kind"] == "tactics":
+        plan, field = entry["choice"].split("|")
+        return list(dict.fromkeys([f"{p}|{field}" for p in mx.PLANS] + [f"{plan}|{f}" for f in mx.FIELDS]))
     return list(mx.AGGRESSION)
 
 
@@ -559,9 +580,11 @@ def rollouts(game, entry, options, n, tag):
                 c = snap.clone(seed=f"report:{tag}:{entry['innings']}:{entry['ball']}:{i}", synced=True)
                 caps = game.rollout_captains()
                 if entry["kind"] == "bowling":
-                    cap = caps[human]
-                    c.decide("bowling", bowler=opt, plan=c.orders[human].plan.get(opt) or cap.plan_for(c, opt),
-                             field=c.orders[human].field.get(opt) or cap.field_for(c))
+                    # every bowler with the plan and field used this over: grades the bowler alone
+                    c.decide("bowling", bowler=opt, plan=entry.get("plan", "mix"), field=entry.get("field", "balanced"))
+                elif entry["kind"] == "tactics":
+                    plan, field = opt.split("|")
+                    c.decide("bowling", bowler=entry["bowler"], plan=plan, field=field)
                 elif entry["kind"] == "new_batter":
                     level = entry.get("level") if opt == entry["choice"] else caps[human].auto_aggression(c, opt)
                     c.decide("new_batter", batter=opt, aggression=level)

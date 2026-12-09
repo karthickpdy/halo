@@ -47,6 +47,7 @@ SETTLE_EDGES = (5, 10, 20)        # balls faced before this ball: 0-4, 5-9, 10-1
 POS_BUCKETS = (3, 5, 7)           # batting position 1-3, 4-5, 6-7, 8-11
 BAT_PRIOR = 200                   # pseudo-balls of shrinkage
 BOWL_PRIOR = 300
+GROUP_PRIOR = 2000                 # pseudo-balls shrinking a national side's level toward the pool
 WINDOW_YEARS = 4
 MIN_SEASON_MATCHES = 30           # fewer current-season matches: blend in the previous season
 DISMISSALS = ("caught", "bowled", "run out", "lbw", "caught and bowled", "stumped", "hit wicket")
@@ -133,8 +134,9 @@ def _normalize(v):
     return [x / s for x in v]
 
 
-def _fit_factor(obs, key, base, prior):
-    """Shrunk observed/expected ratio per outcome for each value of key(obs)."""
+def _fit_factor(obs, key, base, prior, toward=None):
+    """Shrunk observed/expected ratio per outcome for each value of key(obs). Shrinks toward
+    1 (the pool), or toward toward(g) (e.g. the player's national side)."""
     observed = defaultdict(lambda: [0.0] * K)
     expected = defaultdict(lambda: [0.0] * K)
     count = defaultdict(int)
@@ -149,8 +151,9 @@ def _fit_factor(obs, key, base, prior):
     for g, obs_k in observed.items():
         n = count[g]
         exp_k = expected[g]
-        out[g] = tuple((obs_k[k] + prior * exp_k[k] / n) / (exp_k[k] + prior * exp_k[k] / n)
-                       if exp_k[k] > 0 else 1.0 for k in range(K))
+        t = toward(g) if toward else ONES
+        out[g] = tuple((obs_k[k] + prior * t[k] * exp_k[k] / n) / (exp_k[k] + prior * exp_k[k] / n)
+                       if exp_k[k] > 0 else t[k] for k in range(K))
     return out
 
 
@@ -218,12 +221,40 @@ class BallModel:
             return _normalize(_mul(env[o.env], self.pos[(o.phase, o.pos)],
                                    self.settle[(o.phase, o.settle)]))
 
-        self.bat = _fit_factor(obs, lambda o: o.batter, base_bat, BAT_PRIOR)
-        self.bowl = _fit_factor(obs, lambda o: o.bowler,
-                                lambda o: _normalize(_mul(base_bat(o), self.bat[o.batter])), BOWL_PRIOR)
+        # Players are shrunk toward their national side's level (fitted from all its players'
+        # balls), not toward the whole pool: a USA player with a thin record should look like
+        # the USA, not like an average IPL or full-member player. Players with no T20I record
+        # (IPL only) are shrunk toward the pool.
+        self.country = {}
+        for m in window:
+            if m.competition == "T20I":
+                for team, names in m.players.items():
+                    for n in names:
+                        self.country[n] = team
+
+        def side_level(base, who):
+            known = [o for o in obs if who(o) in self.country]
+            return _fit_factor(known, lambda o: self.country[who(o)], base, GROUP_PRIOR)
+
+        def toward(levels):
+            return lambda name: levels.get(self.country.get(name), ONES)
+
+        bat_who, bowl_who = (lambda o: o.batter), (lambda o: o.bowler)
+        side_bat = side_level(base_bat, bat_who)
+        self.bat = _fit_factor(obs, bat_who, base_bat, BAT_PRIOR, toward(side_bat))
+
+        def base_bowl(o):
+            return _normalize(_mul(base_bat(o), self.bat[o.batter]))
+
+        self.side_bowl = side_level(base_bowl, bowl_who)
+        self.bowl = _fit_factor(obs, bowl_who, base_bowl, BOWL_PRIOR, toward(self.side_bowl))
+
         # second pass: batters given the bowlers they faced
-        self.bat = _fit_factor(obs, lambda o: o.batter,
-                               lambda o: _normalize(_mul(base_bat(o), self.bowl[o.bowler])), BAT_PRIOR)
+        def base_bat2(o):
+            return _normalize(_mul(base_bat(o), self.bowl[o.bowler]))
+
+        self.side_bat = side_level(base_bat2, bat_who)
+        self.bat = _fit_factor(obs, bat_who, base_bat2, BAT_PRIOR, toward(self.side_bat))
 
         self.extras_rate = []
         for d, w, n in phase_extras:

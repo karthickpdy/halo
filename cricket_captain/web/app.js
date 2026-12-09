@@ -519,6 +519,11 @@ function renderCall() {
   $("holdCall").addEventListener("click", holdCall);
 }
 
+function tacticLine(L, kind, key) {
+  const t = L.tactics && L.tactics[kind] && L.tactics[kind][key];
+  return t ? `<small class="proj">${t.runs} r, ${Math.round(100 * t.wicket)}%</small>` : "";
+}
+
 function renderControls() {
   const g = S.game;
   const box = $("controlBox");
@@ -590,10 +595,11 @@ function renderControls() {
     ${now ? `<div class="now-card">
       <div class="row"><b class="nm">${esc(now.full)}</b><span>${esc(now.style)}. ${esc(now.figures)}. ${esc(now.form)}</span></div>
       <div class="setting"><div class="lbl">Plan for ${esc(now.full)}</div><div class="seg-btns">${g.plans.map((p) =>
-        `<button data-plan="${p}" title="${esc(g.plan_text[p])}" aria-pressed="${now.plan === p}">${NAME[p]}</button>`).join("")}</div>
+        `<button data-plan="${p}" title="${esc(g.plan_text[p])}" aria-pressed="${now.plan === p}">${NAME[p]}${tacticLine(L, "plans", p)}</button>`).join("")}</div>
         <p class="hint">${esc(g.plan_text[now.plan])}</p></div>
       <div class="setting"><div class="lbl">Field</div><div class="seg-btns">${g.fields.map((f) =>
-        `<button data-field="${f}" title="${esc(g.field_text[f])}" aria-pressed="${now.field === f}">${NAME[f] || "Balanced"}</button>`).join("")}</div>
+        `<button data-field="${f}" title="${esc(g.field_text[f])}" aria-pressed="${now.field === f}">${NAME[f] || "Balanced"}${tacticLine(L, "fields", f)}</button>`).join("")}</div>
+        <p class="hint">Under each option: runs expected this over, and the chance of a wicket.</p>
         <p class="hint">${esc(g.field_text[now.field])}</p></div>
     </div>` : ""}
     <div class="panel-head"><h3>Over ${nxt + 1}: who bowls?</h3><p>${L.crease.map((b) => `${esc(b.short)} ${b.hand === "L" ? "LHB" : "RHB"}, ${NAME[b.aggression].toLowerCase()}`).join("; ")}</p></div>
