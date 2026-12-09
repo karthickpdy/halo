@@ -26,9 +26,18 @@ and fits the ratings (a few seconds).
 ## Check
 
 ```bash
-python3 -m unittest discover -s cricket_captain/tests -t .   # 45 tests
+python3 -m unittest discover -s cricket_captain/tests -t .   # 53 tests
 python3 -m cricket_captain.replay --n 2000                   # replay real IPL finals against reality
 python3 -m cricket_captain.replay --season 2023               # league-wide scoring check
+```
+
+## Captain with a model
+
+```bash
+python3 -m cricket_captain.llm_captain --policy rules --cups 50     # AI captain through the text interface
+python3 -m cricket_captain.llm_captain --policy random --cups 50    # random legal answers (floor)
+python3 -m cricket_captain.llm_captain --policy chat --model openai/gpt-oss-20b --cups 2 \
+    --env-file .env --trace runs/oss20b.jsonl --confirm-spend        # paid API calls
 ```
 
 ## Files
@@ -42,6 +51,7 @@ python3 -m cricket_captain.replay --season 2023               # league-wide scor
 | `engine.py` | Match rules, standing orders, decision points, AI captains |
 | `game.py` | Team selection, bowling plans, toss, live game, captain's report |
 | `tournament.py` | The 2024 World Cup from the Super 8: tables, net run rate, super overs, knockouts |
+| `llm_captain.py` | A model as captain: prompts, parsing, fallbacks, decision logs, cup evaluation |
 | `server.py`, `web/` | The web game |
 | `replay.py`, `presets.py` | Validation against real IPL finals |
 | `docs/` | Design spec and project log |

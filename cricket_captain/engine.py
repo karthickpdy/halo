@@ -204,7 +204,7 @@ class Innings:
 class Match:
     def __init__(self, model, batting_first, fielding_first, overs=20, overs_second=None,
                  target=None, seed=None, title="", venue="", pitch="slow", dew="none",
-                 orders=None, form=True, baseline_pitch=None, wickets=10):
+                 orders=None, form=True, baseline_pitch=None, wickets=10, synced=False):
         self.model = model
         self.wickets = wickets      # wickets that end an innings (2 in a super over)
         self.teams = {batting_first.short: batting_first, fielding_first.short: fielding_first}
@@ -224,6 +224,8 @@ class Match:
         self.events = []
         self.record = True
         self.dice = None            # when set, each delivery's dice depend only on (dice, innings, ball)
+        if synced:                  # same seed, same luck ball for ball, whatever the captains decide
+            self._sync_dice(seed)
         self.result = None
         self.winner = None
         self._probs = {}
@@ -624,6 +626,11 @@ class Match:
             balls += 1
         return None
 
+    def _sync_dice(self, seed):
+        base = int.from_bytes(hashlib.blake2b(str(seed).encode(), digest_size=8).digest(), "big")
+        self.rng = BallDice(base & ~((1 << 24) - 1))
+        self.dice = base
+
     def clone(self, seed=None, synced=False):
         """A copy to play on. With synced=True every delivery's dice are keyed to its position in
         the match, so two clones given the same seed meet the same luck ball for ball even after
@@ -637,9 +644,7 @@ class Match:
         c.events = []
         c.record = False
         if synced:
-            base = int.from_bytes(hashlib.blake2b(str(seed).encode(), digest_size=8).digest(), "big")
-            c.rng = BallDice(base & ~((1 << 24) - 1))
-            c.dice = base
+            c._sync_dice(seed)
         else:
             c.rng = random.Random(seed)
             c.dice = None

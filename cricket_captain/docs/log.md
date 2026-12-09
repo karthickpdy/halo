@@ -171,3 +171,35 @@ reach the semi-final or better 77% of the time. A whole cup simulates in about 0
 
 Squad attributes still to check are listed in `squads.TO_CHECK`. Fixture results shown for
 reference were written from public records and do not affect the simulation.
+
+## 2026-12-08 Model-captain interface (`llm_captain.py`)
+
+The model makes the same five decisions as a person, from the same information as the web
+game: XI (both squads with stats, conditions), toss, bowler/plan/field each over (with
+projected runs and wicket chance per bowler and the matchups), each batter's aggression each
+over (projections per level), and the next batter after a wicket. Replies must contain one
+JSON object; parsing tolerates fences and prose and accepts names as written by people.
+Unusable replies fall back to the AI captain and are counted. Every decision is logged
+(prompt, reply, action, fallback) as evaluation evidence and training data.
+
+Policies: `RulesPolicy` (the AI captain's choices written as model replies), `RandomPolicy`
+(random legal answers), `ChatPolicy` (OpenAI-compatible: OpenRouter or local vLLM; key from
+the environment, never logged; the CLI refuses paid calls without `--confirm-spend`).
+Evaluation cups use synced dice, so two captains on the same seeds meet the same luck.
+
+Checks:
+- Lossless pipeline: the rules policy through prompts and parsing reproduces the AI
+  captain's results exactly (20 cups, 0 differing results, 0 invalid replies).
+- Floor and baseline, 60 cups on the same seeds (seed 1000):
+
+| Policy | Cup wins | 95% CI | Match wins |
+|---|---|---|---|
+| Random answers | 4/60 (7%) | 3-16% | 44% |
+| AI captain via text | 15/60 (25%) | 16-37% | 65% |
+
+- Size: about 188 decisions per cup (44 a match). Prompt sizes about 470 (batting), 500
+  (new batter), 670 (bowling), 1,280 (XI) tokens.
+- The random policy found a crash: when specialists run out of legal overs a non-bowler is
+  an option, and the prompt assumed a bowling style. Fixed.
+
+Not yet run: any real model. The gpt-oss-20b baseline needs Srini's approval for the spend.

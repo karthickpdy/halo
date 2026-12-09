@@ -94,7 +94,7 @@ def innings_line(inn):
 
 
 class Cup:
-    def __init__(self, human="IND", seed=None, model=None):
+    def __init__(self, human="IND", seed=None, model=None, synced=False):
         self.id = uuid.uuid4().hex[:10]
         self.human = human
         self.seed = seed if seed is not None else random.randrange(1_000_000)
@@ -103,6 +103,7 @@ class Cup:
         self.results = {}           # fixture id -> result dict
         self.slots = {}             # "1st Group 1" -> team short
         self.lobbies = {}           # fixture id -> the web game's team sheet for the human side
+        self.synced = synced        # synced dice: two captains on the same seed meet the same luck
         self.lock = threading.RLock()
 
     # ----- structure -----
@@ -209,7 +210,7 @@ class Cup:
         teams = {t: make_team(self.squads[t], xis[t]) for t in (a, b)}
         m = Match(self.model, teams[first], teams[second], seed=f"match:{seed}",
                   title=f"{teams[a].name} v {teams[b].name}", venue=cond.venue, pitch=cond.pitch,
-                  dew=cond.dew, baseline_pitch=BASELINE_PITCH)
+                  dew=cond.dew, baseline_pitch=BASELINE_PITCH, synced=self.synced)
         caps = {t: (captains or {}).get(t) or DefaultCaptain() for t in (a, b)}
         m.play(caps)
         self.record(fx, m, toss={"winner": winner, "choice": call})
@@ -301,11 +302,11 @@ class Cup:
         }
 
 
-def play_cup(seed, captain=None, pick_xi=None, choose=None, human="IND", model=None):
+def play_cup(seed, captain=None, pick_xi=None, choose=None, human="IND", model=None, synced=False):
     """A whole tournament without a person. `captain()` builds the human side's captain for each
     match (default: the AI captain), so the same code measures rules, a base model and a trained
     one. Returns the finished Cup."""
-    cup = Cup(human=human, seed=seed, model=model)
+    cup = Cup(human=human, seed=seed, model=model, synced=synced)
     while True:
         fx = cup.advance()
         if fx is None:
