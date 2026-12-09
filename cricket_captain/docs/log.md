@@ -283,3 +283,29 @@ Re-measured (400 cups, seeds 1000-1399): first innings mean 162 (real 164). Cup 
 India 27.0, West Indies 21.2, South Africa 17.2, Australia 14.5, England 10.8, Afghanistan
 4.5, Bangladesh 2.8, USA 2.0. Same 60 cups: AI captain via text 13/60 (22%), random answers
 0/60 (match win 48%), so careless captaincy now costs more.
+
+## 2026-12-09 Baseline: gpt-oss-20b captains India (OpenRouter, Srini approved)
+
+Command: `scratchpad baseline.py` = `llm_captain.run_cups(ChatPolicy("openai/gpt-oss-20b",
+reasoning_effort="low"), cups=2, seed=1000)`; trace in `runs/oss20b_baseline_trace.jsonl`
+(not committed). 288 calls, 226,692 prompt and 43,007 completion tokens, 7.5 minutes.
+
+| Captain (same two cups, seeds 1000-1001) | Cups | Stage reached | India matches won |
+|---|---|---|---|
+| gpt-oss-20b | 0/2 | Super 8, Super 8 | 1/6 (17%) |
+| AI captain (rules, via text) | 0/2 | final, semi-final | 5/9 (56%) |
+
+Two cups is a small sample (cup-win 95% CI 0-66%); the match-level gap is the signal.
+
+What the model does differently (decision log):
+- Batting: "attack" 121 times, balanced 80, hit out 11 (AI captain: balanced 251, rotate 59,
+  attack 24). Tail-enders set to hit out. After the tactics re-tuning, attacking costs a
+  fair price in wickets, so constant attack loses.
+- Fields: attacking 38 of 115 overs (AI captain 3 of 177); plans mostly mix, stumps 17.
+- XI: valid 5 of 6; sensible core, sometimes both keepers (Samson and Pant) and Jaiswal.
+- Invalid replies 9/288 (3.1%): "plan": "balanced" (field vocabulary used for the plan) 5
+  times, a batting reply missing its closing brace 3 times, one unusable XI.
+
+Diagnosed error for training: aggression and attacking fields regardless of the situation
+(wickets in hand, balls left, target). Reward to use: the paired, synced-dice rollout
+comparison already built for the report.
