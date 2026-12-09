@@ -243,6 +243,16 @@ tfoot td { border-bottom: 0; font-weight: 600; }
 .calls .gain { color: var(--good); font-weight: 600; }
 .bigstat { display: flex; gap: 2rem; flex-wrap: wrap; margin: .6rem 0 1rem; }
 .bigstat div b { display: block; font: 700 2.2rem var(--display); }
+.allcalls { margin: .2rem 0 1rem; }
+.allcalls summary { cursor: pointer; font-weight: 600; padding: .3rem 0; }
+.calltable { width: 100%; border-collapse: collapse; font-size: .88rem; }
+.calltable td { padding: .32rem .4rem; border-bottom: 1px solid var(--rule); vertical-align: top; text-align: left; }
+.calltable td:first-child { color: var(--muted, #666); white-space: nowrap; }
+.calltable .chip { display: inline-block; padding: .05rem .45rem; border-radius: 999px; font-size: .78rem;
+  white-space: nowrap; background: var(--rule); }
+.calltable .v-good .chip { background: var(--good); color: #fff; }
+.calltable .v-costly .chip { background: var(--leather); color: #fff; }
+.calltable .v-settled td, .calltable .v-forced td { color: var(--muted, #888); }
 .progress { height: 6px; background: var(--rule); border-radius: 3px; overflow: hidden; }
 .progress div { height: 100%; background: var(--ink); width: 0; transition: width .3s; }
 

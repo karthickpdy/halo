@@ -2,16 +2,19 @@
 
 import json
 import threading
+import time
 import unittest
 import urllib.error
 import urllib.request
 
-from cricket_captain import server
+from cricket_captain import game, server
 
 
 class Api(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        cls.saved = (game.RANK_ROLLOUTS, game.CONFIRM_ROLLOUTS)
+        game.RANK_ROLLOUTS, game.CONFIRM_ROLLOUTS = 12, 30     # keep background grading quick
         cls.httpd = server.serve("127.0.0.1", 0)
         cls.base = f"http://127.0.0.1:{cls.httpd.server_address[1]}"
         threading.Thread(target=cls.httpd.serve_forever, daemon=True).start()
@@ -19,6 +22,7 @@ class Api(unittest.TestCase):
     @classmethod
     def tearDownClass(cls):
         cls.httpd.shutdown()
+        game.RANK_ROLLOUTS, game.CONFIRM_ROLLOUTS = cls.saved
 
     def post(self, path, body):
         req = urllib.request.Request(self.base + path, json.dumps(body).encode(),
@@ -80,11 +84,18 @@ class Api(unittest.TestCase):
             self.assertEqual(code, 200, s)
         self.assertIsNotNone(s["result"])
         self.assertIn(s["winner"], ("IND", "SA", "tie"))
-        code, r = self.post("/api/report", {"id": gid})
-        self.assertEqual(code, 200, r)
+        for _ in range(600):        # grading runs in the background; the page polls
+            code, r = self.post("/api/report", {"id": gid})
+            self.assertEqual(code, 200, r)
+            if r["ready"]:
+                break
+            self.assertLessEqual(r["progress"], 1)
+            time.sleep(0.2)
+        self.assertTrue(r["ready"])
         self.assertGreater(r["n_calls"], 10)
+        self.assertEqual(sum(r["counts"].values()), r["n_calls"])
         for c in r["calls"]:
-            self.assertGreaterEqual(c["cost"], 0)
+            self.assertIn(c["verdict"], ("good", "costly", "close", "settled", "forced"))
 
     def test_bad_orders_are_400(self):
         lb, s = self.start(seed=2)

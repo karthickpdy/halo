@@ -81,7 +81,45 @@ rollouts each, common random numbers) to rank the options, then the chosen and
 best options are re-measured on 120 fresh rollouts so the best option is not
 flattered by noise.
 
-Tests: `python3 -m unittest discover -s cricket_captain/tests -t .` (34 tests,
+Tests: `python3 -m unittest discover -s cricket_captain/tests -t .` (38 tests at last count,
 including full matches through the HTTP API and the calibration band).
 
 Uncertain attributes to check: Marco Jansen's and Bjorn Fortuin's batting hands.
+
+## 2026-12-07 Captain's report was mostly noise
+
+Srini's play-test report listed bowling changes in overs 5, 7 and 8 as "good calls:
+win chance 100% from there". Two faults:
+
+1. Noise. 60 win/loss rollouts per option give a standard error of about 6 points
+   per option, while one bowling change moves the win chance by about 1 to 3 points.
+   Seeds were shared between options, but the dice drifted apart after the first
+   different draw, so the comparison gained little. A probe of one match showed
+   swings like Jadeja 41% against Bumrah 28% for the first over.
+2. Framing. A call "matched the best" whenever no option beat it, including when the
+   match was already decided (every option near 100%), and good calls were listed by
+   the chosen option's win chance rather than its margin over the alternatives.
+
+Fixes:
+
+- Synced dice (`Match.clone(synced=True)`): each delivery's dice depend only on
+  (seed, innings, legal ball, illegal deliveries since), drawn from a small splitmix
+  generator. Correlation of innings runs under two different opening bowlers: 0.60
+  synced against 0.24 before. Standard error of a paired difference at 200 rollouts:
+  about 1.9 points against 3.2. Rollout speed unchanged.
+- Verdicts: rank options on 60 synced rollouts, then replay the chosen option, the best
+  and the weakest alternative on 200 fresh synced rollouts. Costly: the best alternative
+  is better by more than 2 points and 2 standard errors. Good: no alternative is
+  measurably better and the chosen beats the weakest by more than 2 points and 2
+  standard errors. Otherwise too close to call. Calls made with the live win chance
+  under 3% or over 97% (or every option replaying there) are marked settled, not graded.
+- Grading runs in a background thread during the match, in chunks under the game lock;
+  the report page polls for progress.
+
+Observed on two full matches with real rollout counts: 24 of 29 and 18 of 29 calls too
+close to call, 4 and 5 good, none costly; most early bowling changes differ by 0 to 3
+points. The report now says so instead of handing out verdicts.
+
+Implication for training: single-decision win-chance rewards are weak and noisy at this
+grain. Rewards for a model will need these paired, synced estimates, larger rollout
+counts, or decisions that matter more (selection, death-over plans, chase tempo).

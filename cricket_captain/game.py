@@ -1,8 +1,10 @@
 """Scenario layer: squads with stats, the AI's team selection, bowling plans,
 the toss, a live game with a captain's report."""
 
+import math
 import random
 import threading
+import time
 import uuid
 
 from cricket_captain import cricsheet, squads
@@ -13,7 +15,12 @@ from cricket_captain.engine import DefaultCaptain, Match, Orders, OrdersCaptain,
 _MODELS = {}
 _LOCK = threading.Lock()
 WINPROB_ROLLOUTS = 150
-REPORT_ROLLOUTS = 60
+RANK_ROLLOUTS = 60      # per option, to find the most promising alternatives
+CONFIRM_ROLLOUTS = 200  # per option, on fresh dice, for the verdict
+MIN_EFFECT = 0.02       # a call is good or costly only if the gap beats 2 points...
+NOISE_MULT = 2.0        # ...and twice its standard error
+SETTLED = 0.03          # below 3% or above 97% the match is treated as settled
+CHUNK = 8               # rollouts per turn of the game lock, so play never waits long
 
 
 def model_for(scenario):
@@ -272,9 +279,11 @@ class Game:
         self.winprob = []
         self.log = []               # human decisions with snapshots, for the report
         self.notices = []           # messages for the UI (e.g. planned bowler unavailable)
-        self.lock = threading.Lock()
+        self.lock = threading.RLock()
         self.report = None
-        self.report_progress = 0.0
+        self._claim = threading.Lock()
+        self._worker = None
+        self.last_active = time.time()
         self._record_winprob()
 
     @property
@@ -301,6 +310,7 @@ class Game:
         """Bowl `balls` deliveries, or until 'over' end / the human's next 'call' / 'end'.
         Stops early when the human must pick a new batter, an innings ends, or the match ends."""
         m = self.match
+        self.last_active = time.time()
         start_innings = len(m.innings)
         start_over = m.inn.over_number
         bowled = 0
@@ -351,8 +361,8 @@ class Game:
         level = aggression or self.orders.aggression.get(batter) or self.captains[self.human].auto_aggression(m, batter)
         m.decide("new_batter", batter=batter, aggression=level)
         self.orders.aggression.setdefault(batter, None)
-        self.log[-1]["choice"] = batter
         self.log[-1]["level"] = level
+        self.log[-1]["choice"] = batter
 
     def set_orders(self, body):
         """Standing orders and mid-over changes from the UI."""
@@ -418,79 +428,170 @@ class Game:
                                      start, inn.overs))
 
     # ----- captain's report -----
+    #
+    # Every logged decision is replayed from its snapshot with each option. Options are compared
+    # on synced dice (each delivery's luck depends only on its position in the match), first to
+    # rank them, then the chosen option against the best and weakest alternatives on fresh dice.
+    # A call is only called good or costly when the gap is bigger than MIN_EFFECT and NOISE_MULT
+    # standard errors; most single decisions move the win chance by a point or two.
 
-    def build_report(self):
+    def start_grading(self):
+        """Grade decisions in the background while the match is played."""
+        if self._worker is None or not self._worker.is_alive():
+            self._worker = threading.Thread(target=self._grade_loop, daemon=True)
+            self._worker.start()
+
+    def _grade_loop(self):
+        while True:
+            if not self._grade_next():
+                if self.match.result or time.time() - self.last_active > 1800:
+                    return      # done, or the match was abandoned
+                time.sleep(0.3)
+
+    def _gradable(self):
+        return [e for e in self.log if "choice" in e]
+
+    def _grade_next(self):
+        with self._claim:
+            todo = [e for e in self._gradable() if "grade" not in e and not e.get("grading")]
+            if not todo:
+                return False
+            e = todo[0]
+            e["grading"] = True
+        e["grade"] = grade(self, e)
+        e["grading"] = False
+        return True
+
+    def live_chance(self, entry):
+        """The win chance recorded at or just before a decision."""
+        p = None
+        for w in self.winprob:
+            if (w["innings"], w["ball"]) <= (entry["innings"], entry["ball"]):
+                p = w["p"]
+        return p
+
+    def report_progress(self):
+        entries = self._gradable()
+        return sum("grade" in e for e in entries) / max(1, len(entries))
+
+    def build_report(self, wait=True):
+        """The captain's report once every decision is graded. With wait=False, returns
+        {"ready": False, "progress": x} while grading is still running."""
         if self.report is not None:
             return self.report
-        entries = [e for e in self.log if "choice" in e][:40]
-        out = []
-        for i, e in enumerate(entries):
-            ranking = evaluate(self, e, n=REPORT_ROLLOUTS)          # pick the best option...
-            self.report_progress = (i + 1) / max(1, len(entries))
-            if not ranking or e["choice"] not in ranking:
-                continue
-            best = max(ranking, key=ranking.get)
-            # ...then measure chosen and best on fresh futures, so the best is not flattered by noise
-            values = evaluate(self, e, n=2 * REPORT_ROLLOUTS, only={e["choice"], best}, tag="confirm")
-            chosen = values[e["choice"]]
-            if best == e["choice"] or values[best] <= chosen:
-                best = e["choice"]
+        if wait:
+            while self._grade_next():
+                pass
+            while any("grade" not in e for e in self._gradable()):
+                time.sleep(0.05)
+        elif any("grade" not in e for e in self._gradable()):
+            self.start_grading()
+            return {"ready": False, "progress": round(self.report_progress(), 2)}
+        calls = []
+        for e in self._gradable():
+            g = e["grade"]
             m = e["snapshot"]
             team = m.teams[self.human]
+            name = (lambda x: x.replace("_", " ")) if e["kind"] == "aggression" else team.display
             label = {"bowling": f"Over {e['over'] + 1}: bowled {team.display(e['choice'])}",
-                     "new_batter": f"After {m.inn.wickets} down: sent in {team.display(e['choice'])}",
+                     "new_batter": f"At {m.inn.runs}/{m.inn.wickets}: sent in {team.display(e['choice'])}",
                      "aggression": f"Over {e['over'] + 1}: set {team.display(e.get('batter', ''))} to "
                                    f"{e['choice'].replace('_', ' ')}"}[e["kind"]]
-            alt = {"bowling": team.display, "new_batter": team.display,
-                   "aggression": lambda x: x.replace("_", " ")}[e["kind"]](best)
-            out.append({"kind": e["kind"], "innings": e["innings"], "over": e["over"] + 1, "label": label,
-                        "chosen": round(chosen, 3), "best": alt, "best_value": round(values[best], 3),
-                        "cost": round(values[best] - chosen, 3), "n_options": len(values)})
-        matched = sum(1 for x in out if x["cost"] <= 0.03)
+            calls.append({"kind": e["kind"], "innings": e["innings"], "over": e["over"] + 1, "label": label,
+                          "verdict": g["verdict"], "live": g["live"], "n_options": g["n_options"],
+                          "chosen": g.get("chosen"),
+                          "alt": name(g["alt"]) if g.get("alt") else None, "alt_value": g.get("alt_value"),
+                          "gain": g.get("gain"), "gain_se": g.get("gain_se"),
+                          "weak": name(g["weak"]) if g.get("weak") else None, "weak_value": g.get("weak_value"),
+                          "margin": g.get("margin"), "margin_se": g.get("margin_se")})
+        count = {v: sum(c["verdict"] == v for c in calls) for v in ("good", "costly", "close", "settled", "forced")}
+        costly = sorted([c for c in calls if c["verdict"] == "costly"], key=lambda c: -c["gain"])
+        good = sorted([c for c in calls if c["verdict"] == "good"], key=lambda c: -c["margin"])
         self.report = {
-            "result": self.match.result, "winner": self.match.winner, "human": self.human,
-            "calls": out, "matched_best": matched, "n_calls": len(out),
-            "given_away": round(sum(x["cost"] for x in out), 3),
-            "best_calls": sorted([x for x in out if x["cost"] <= 0.03 and x["n_options"] > 1],
-                                 key=lambda x: -x["chosen"])[:3],
-            "costly_calls": [x for x in sorted(out, key=lambda x: -x["cost"]) if x["cost"] > 0.03][:3],
-            "rollouts": REPORT_ROLLOUTS, "notices": self.notices,
+            "ready": True, "result": self.match.result, "winner": self.match.winner, "human": self.human,
+            "calls": calls, "n_calls": len(calls), "counts": count,
+            "given_away": round(sum(c["gain"] for c in costly), 3),
+            "costly_calls": costly[:3], "good_calls": good[:3],
+            "rank_rollouts": RANK_ROLLOUTS, "confirm_rollouts": CONFIRM_ROLLOUTS,
+            "min_effect": MIN_EFFECT, "settled": SETTLED, "notices": self.notices,
         }
         return self.report
 
 
-def evaluate(game, entry, n=REPORT_ROLLOUTS, only=None, tag="rank"):
-    """Win chance for each option at a logged decision, with common random numbers."""
+def options_for(entry):
     snap = entry["snapshot"]
-    human = game.human
-    options = []
     if entry["kind"] == "bowling":
-        options = snap.inn.legal_bowlers()
-    elif entry["kind"] == "new_batter":
+        return snap.inn.legal_bowlers()
+    if entry["kind"] == "new_batter":
         waiting = snap.inn.yet_to_bat
-        options = [entry["choice"]] + [p for p in waiting if p != entry["choice"]][:4]
-    elif entry["kind"] == "aggression":
-        options = list(mx.AGGRESSION)
-    if only:
-        options = [o for o in options if o in only]
-    values = {}
-    for opt in options:
-        total = 0.0
-        for i in range(n):
-            c = snap.clone(seed=f"report:{tag}:{entry['innings']}:{entry['ball']}:{i}")
-            caps = game.rollout_captains()
-            if entry["kind"] == "bowling":
-                cap = caps[human]
-                c.decide("bowling", bowler=opt, plan=c.orders[human].plan.get(opt) or cap.plan_for(c, opt),
-                         field=c.orders[human].field.get(opt) or cap.field_for(c))
-            elif entry["kind"] == "new_batter":
-                level = entry.get("level") if opt == entry["choice"] else caps[human].auto_aggression(c, opt)
-                c.decide("new_batter", batter=opt, aggression=level)
-            else:
-                c.orders[human].aggression[entry["batter"]] = opt
-                if entry["batter"] in (c.inn.striker, c.inn.non_striker):
-                    c.command(human, aggression={entry["batter"]: opt})
-            c.play(caps)
-            total += 1.0 if c.winner == human else (0.5 if c.winner == "tie" else 0.0)
-        values[opt] = total / n
-    return values
+        return [entry["choice"]] + [p for p in waiting if p != entry["choice"]][:4]
+    return list(mx.AGGRESSION)
+
+
+def rollouts(game, entry, options, n, tag):
+    """Outcomes (1 win, 0.5 tie, 0 loss) of n synced futures per option. Rollout i of every
+    option meets the same dice, so differences between options are measured precisely.
+    Runs in chunks under the game lock, so a live match is never slowed for long."""
+    snap, human = entry["snapshot"], game.human
+    out = {o: [] for o in options}
+    jobs = [(o, i) for o in options for i in range(n)]
+    for k in range(0, len(jobs), CHUNK):
+        with game.lock:
+            for opt, i in jobs[k:k + CHUNK]:
+                c = snap.clone(seed=f"report:{tag}:{entry['innings']}:{entry['ball']}:{i}", synced=True)
+                caps = game.rollout_captains()
+                if entry["kind"] == "bowling":
+                    cap = caps[human]
+                    c.decide("bowling", bowler=opt, plan=c.orders[human].plan.get(opt) or cap.plan_for(c, opt),
+                             field=c.orders[human].field.get(opt) or cap.field_for(c))
+                elif entry["kind"] == "new_batter":
+                    level = entry.get("level") if opt == entry["choice"] else caps[human].auto_aggression(c, opt)
+                    c.decide("new_batter", batter=opt, aggression=level)
+                else:
+                    c.orders[human].aggression[entry["batter"]] = opt
+                    if entry["batter"] in (c.inn.striker, c.inn.non_striker):
+                        c.command(human, aggression={entry["batter"]: opt})
+                c.play(caps)
+                out[opt].append(1.0 if c.winner == human else (0.5 if c.winner == "tie" else 0.0))
+        time.sleep(0)   # let a waiting request take the lock
+    return out
+
+
+def paired(a, b):
+    """Mean and standard error of a - b over paired rollouts."""
+    d = [x - y for x, y in zip(a, b)]
+    n = len(d)
+    mean = sum(d) / n
+    var = sum((x - mean) ** 2 for x in d) / max(1, n - 1)
+    return mean, math.sqrt(var / n)
+
+
+def grade(game, entry):
+    """Verdict on one decision: settled, forced, good, costly or close."""
+    live = game.live_chance(entry)
+    options = options_for(entry)
+    base = {"live": live, "n_options": len(options)}
+    if len(options) < 2:
+        return {**base, "verdict": "forced"}
+    if live is not None and (live <= SETTLED or live >= 1 - SETTLED):
+        return {**base, "verdict": "settled"}
+    choice = entry["choice"]
+    rank = rollouts(game, entry, options, RANK_ROLLOUTS, "rank")
+    others = sorted((o for o in options if o != choice), key=lambda o: -sum(rank[o]))
+    alt, weak = others[0], others[-1]
+    fresh = rollouts(game, entry, list(dict.fromkeys([choice, alt, weak])), CONFIRM_ROLLOUTS, "confirm")
+    mean = {o: sum(v) / len(v) for o, v in fresh.items()}
+    gain, gain_se = paired(fresh[alt], fresh[choice])        # > 0: the best alternative was better
+    margin, margin_se = paired(fresh[choice], fresh[weak])   # > 0: you beat the weakest option
+    if gain > max(MIN_EFFECT, NOISE_MULT * gain_se):
+        verdict = "costly"
+    elif gain <= gain_se and margin > max(MIN_EFFECT, NOISE_MULT * margin_se):
+        verdict = "good"
+    else:
+        verdict = "close"
+    if mean[choice] <= SETTLED and mean[alt] <= SETTLED or mean[choice] >= 1 - SETTLED and mean[alt] >= 1 - SETTLED:
+        verdict = "settled"
+    r = lambda x: round(x, 3)
+    return {**base, "verdict": verdict, "chosen": r(mean[choice]), "alt": alt, "alt_value": r(mean[alt]),
+            "gain": r(gain), "gain_se": r(gain_se), "weak": weak, "weak_value": r(mean[weak]),
+            "margin": r(margin), "margin_se": r(margin_se)}

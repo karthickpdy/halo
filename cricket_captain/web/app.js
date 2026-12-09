@@ -609,22 +609,75 @@ function matchOver() {
 }
 
 async function showReport() {
-  overlay(`<h2>Captain's report</h2><p>Replaying the match from each of your decisions with every alternative. This takes a few seconds.</p><div class="progress"><div style="width:60%"></div></div>`);
+  const wait = (p) => overlay(`<h2>Captain's report</h2>
+    <p>Replaying the match from each of your decisions with every alternative, on the same luck ball for ball.</p>
+    <div class="progress"><div style="width:${Math.round(100 * p)}%"></div></div>
+    <p class="hint">${Math.round(100 * p)}% of your calls graded</p>`);
+  wait(0);
   try {
-    const r = await api("/api/report", { id: S.game.id });
-    const line = (c, good) => `<li><b>${esc(c.label)}</b><br>
-      ${good ? `<span class="gain">Best option</span>: win chance ${pct(c.chosen)} from there`
-        : `<span class="cost">Cost about ${Math.round(100 * c.cost)} points</span>: ${esc(c.best)} gave ${pct(c.best_value)}, your choice ${pct(c.chosen)}`}</li>`;
-    overlay(`<h2>Captain's report</h2>
-      <p>${esc(r.result)}</p>
-      <div class="bigstat"><div><b>${r.matched_best}/${r.n_calls}</b>calls matched the best option</div>
-        <div><b>${Math.round(100 * r.given_away)}</b>points of win chance given away in total</div></div>
-      <h3>Costliest calls</h3><ul class="calls">${r.costly_calls.map((c) => line(c, false)).join("") || "<li>None: every call was close to the best option.</li>"}</ul>
-      <h3>Good calls</h3><ul class="calls">${r.best_calls.map((c) => line(c, true)).join("") || "<li>No call stood out.</li>"}</ul>
-      <p class="hint">Each option was replayed ${r.rollouts} times from the moment of the decision to rank it, then the chosen and best options ${2 * r.rollouts} times more on fresh dice. Small differences are noise.</p>
-      <div style="display:flex;gap:.6rem;flex-wrap:wrap"><button class="primary" onclick="location.reload()">Play again</button><button class="ghost" id="closeRep">Close</button></div>`);
-    $("closeRep").addEventListener("click", closeOverlay);
+    let r = await api("/api/report", { id: S.game.id });
+    while (!r.ready) {
+      wait(r.progress);
+      await new Promise((ok) => setTimeout(ok, 700));
+      r = await api("/api/report", { id: S.game.id });
+    }
+    renderReport(r);
   } catch (e) { toast(e.message, true); closeOverlay(); }
+}
+
+const pts = (x) => `${Math.max(1, Math.round(100 * x))} point${Math.round(100 * x) > 1 ? "s" : ""}`;
+const VERDICT = { good: "Good call", costly: "Costly", close: "Too close to call",
+  settled: "Match already settled", forced: "Only one option" };
+
+function callLine(c) {
+  if (c.verdict === "costly") {
+    return `<li><b>${esc(c.label)}</b><br><span class="cost">Cost about ${pts(c.gain)}</span>:
+      ${esc(c.alt)} gave ${pct(c.alt_value)}, your choice ${pct(c.chosen)}.</li>`;
+  }
+  if (c.verdict === "good") {
+    return `<li><b>${esc(c.label)}</b><br><span class="gain">About ${pts(c.margin)} better</span>
+      than ${esc(c.weak)}, the weakest option (${pct(c.chosen)} against ${pct(c.weak_value)}). No option was clearly better.</li>`;
+  }
+  return "";
+}
+
+function callRow(c) {
+  let detail = "";
+  if (c.verdict === "settled") {
+    const p = c.chosen ?? c.live;
+    detail = p != null ? `Your win chance was ${pct(p)} whatever you chose` : "";
+  }
+  else if (c.verdict === "close") detail = c.gain > 0
+    ? `${esc(c.alt)} ${pct(c.alt_value)}, yours ${pct(c.chosen)}: inside the noise`
+    : `Yours ${pct(c.chosen)}, no clear gap to the other options`;
+  else if (c.verdict === "costly") detail = `${esc(c.alt)} was ${pts(c.gain)} better`;
+  else if (c.verdict === "good") detail = `${pts(c.margin)} better than ${esc(c.weak)}`;
+  return `<tr class="v-${c.verdict}"><td>${c.innings === 1 ? "1st" : "2nd"}</td><td>${esc(c.label)}</td>
+    <td><span class="chip">${VERDICT[c.verdict]}</span></td><td>${detail}</td></tr>`;
+}
+
+function renderReport(r) {
+  const k = r.counts;
+  const mattered = k.good + k.costly;
+  const summary = mattered
+    ? `${mattered} of your ${r.n_calls} calls made a measurable difference.`
+    : `None of your ${r.n_calls} calls made a measurable difference: every option was within a couple of points of the others.`;
+  overlay(`<h2>Captain's report</h2>
+    <p>${esc(r.result)}. ${summary}</p>
+    <div class="bigstat">
+      <div><b>${k.good}</b>good calls</div>
+      <div><b>${k.costly}</b>costly calls</div>
+      <div><b>${k.close}</b>too close to call</div>
+      ${k.settled ? `<div><b>${k.settled}</b>after the match was settled</div>` : ""}
+    </div>
+    ${k.costly ? `<p>About <b>${pts(r.given_away)}</b> of win chance given away in total.</p>` : ""}
+    <h3>Costliest calls</h3><ul class="calls">${r.costly_calls.map(callLine).join("") || "<li>None: no alternative was clearly better than what you chose.</li>"}</ul>
+    <h3>Good calls</h3><ul class="calls">${r.good_calls.map(callLine).join("") || "<li>None stood out: where you chose, the options were close.</li>"}</ul>
+    <details class="allcalls"><summary>All ${r.n_calls} calls</summary>
+      <table class="calltable"><tbody>${r.calls.map(callRow).join("")}</tbody></table></details>
+    <p class="hint">Each option was replayed ${r.rank_rollouts} times from the moment of the decision, every option meeting the same luck ball for ball. Your choice, the best and the weakest alternative were then replayed ${r.confirm_rollouts} times more on fresh luck. A call counts as good or costly only when the gap is over ${Math.round(100 * r.min_effect)} points and twice its noise. Calls made with the win chance under ${Math.round(100 * r.settled)}% or over ${100 - Math.round(100 * r.settled)}% are not graded.</p>
+    <div style="display:flex;gap:.6rem;flex-wrap:wrap"><button class="primary" onclick="location.reload()">Play again</button><button class="ghost" id="closeRep">Close</button></div>`);
+  $("closeRep").addEventListener("click", closeOverlay);
 }
 
 // ---------- keyboard ----------

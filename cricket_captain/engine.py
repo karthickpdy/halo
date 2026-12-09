@@ -12,6 +12,7 @@ the same decisions as JSON.
 """
 
 import copy
+import hashlib
 import math
 import random
 from dataclasses import dataclass, field
@@ -106,6 +107,28 @@ class Delivery:
     tags: tuple = ()         # "dropped", "overthrow", "milestone"
 
 
+class BallDice:
+    """Cheap generator for synced clones: reseeded at every delivery (splitmix64), so the
+    dice depend only on the position in the match. Supports what a delivery draws."""
+    MASK = (1 << 64) - 1
+
+    def __init__(self, base):
+        self.base = base
+        self.state = base
+
+    def seed(self, key):
+        self.state = (self.base ^ key) & self.MASK
+
+    def random(self):
+        self.state = z = (self.state + 0x9E3779B97F4A7C15) & self.MASK
+        z = ((z ^ (z >> 30)) * 0xBF58476D1CE4E5B9) & self.MASK
+        z = ((z ^ (z >> 27)) * 0x94D049BB133111EB) & self.MASK
+        return ((z ^ (z >> 31)) >> 11) / 9007199254740992.0
+
+    def choice(self, seq):
+        return seq[int(self.random() * len(seq))]
+
+
 class Innings:
     def __init__(self, number, batting, bowling, overs, target=None, order=None):
         self.number, self.batting, self.bowling = number, batting, bowling
@@ -123,6 +146,7 @@ class Innings:
         self.plan = "mix"
         self.field = "balanced"
         self.free_hit = False
+        self.since_legal = 0        # wides and no-balls since the last legal ball (keys synced dice)
         self.over_conceded = 0
         self.over_wickets = 0
         self.overs_log = []
@@ -198,6 +222,7 @@ class Match:
         self.pending = []
         self.events = []
         self.record = True
+        self.dice = None            # when set, each delivery's dice depend only on (dice, innings, ball)
         self.result = None
         self.winner = None
         self._probs = {}
@@ -351,12 +376,20 @@ class Match:
             raise ValueError("match is over")
         if self.pending:
             raise ValueError(f"decision pending: {self.decision()}")
-        inn, rng = self.inn, self.rng
+        inn = self.inn
+        if self.dice is not None:
+            self.rng.seed((inn.number << 20) ^ (inn.legal << 8) ^ inn.since_legal)
+        rng = self.rng
         bowler = inn.bowl_cards[inn.bowler]
         bat = inn.cards[inn.striker]
         over, free_hit = inn.over_number, inn.free_hit
         p_wide, p_nb = self.extras_probs(inn.bowler, inn.plan)
         x = rng.random()
+
+        if x < p_wide + p_nb:
+            inn.since_legal += 1
+        else:
+            inn.since_legal = 0
 
         if x < p_wide:
             inn.runs += 1
@@ -590,7 +623,10 @@ class Match:
             balls += 1
         return None
 
-    def clone(self, seed=None):
+    def clone(self, seed=None, synced=False):
+        """A copy to play on. With synced=True every delivery's dice are keyed to its position in
+        the match, so two clones given the same seed meet the same luck ball for ball even after
+        different decisions (common random numbers for comparing options)."""
         c = copy.copy(self)
         memo = {id(t): t for t in self.teams.values()}
         memo[id(self.model)] = self.model
@@ -599,7 +635,13 @@ class Match:
         c.pending = list(self.pending)
         c.events = []
         c.record = False
-        c.rng = random.Random(seed)
+        if synced:
+            base = int.from_bytes(hashlib.blake2b(str(seed).encode(), digest_size=8).digest(), "big")
+            c.rng = BallDice(base & ~((1 << 24) - 1))
+            c.dice = base
+        else:
+            c.rng = random.Random(seed)
+            c.dice = None
         return c
 
 

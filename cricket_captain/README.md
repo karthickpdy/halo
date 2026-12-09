@@ -25,7 +25,7 @@ and fits the ratings (a few seconds).
 ## Check
 
 ```bash
-python3 -m unittest discover -s cricket_captain/tests -t .   # 34 tests
+python3 -m unittest discover -s cricket_captain/tests -t .   # 38 tests
 python3 -m cricket_captain.replay --n 2000                   # replay real IPL finals against reality
 python3 -m cricket_captain.replay --season 2023               # league-wide scoring check
 ```

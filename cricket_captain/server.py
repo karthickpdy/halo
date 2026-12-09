@@ -228,6 +228,7 @@ def api(path, body):
         lb = get_lobby(body)
         g = lb.start(body.get("choice"))
         remember(GAMES, g)
+        g.start_grading()
         with g.lock:
             return state_json(g)
     if path == "/api/play":
@@ -255,8 +256,7 @@ def api(path, body):
         g = get_game(body)
         if not g.match.result:
             raise ValueError("the report is ready when the match ends")
-        with g.lock:
-            return g.build_report()
+        return g.build_report(wait=False)     # grading runs in the background; the page polls
     raise LookupError("not found")
 
 

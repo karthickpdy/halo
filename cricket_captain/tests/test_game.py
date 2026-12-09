@@ -125,5 +125,78 @@ class Play(unittest.TestCase):
             m.command("SA", aggression={striker: "attack"})
 
 
+def human_bowling_game(seed=5):
+    lob = game.Lobby("wc24-final", seed=seed)
+    lob.check_sheet(lob.scenario.real_xi["India"], {}, {})
+    toss = lob.do_toss("heads")
+    g = lob.start("bowl") if toss["won"] else lob.start()
+    assert g.match.inn.bowling.short == "IND"   # slow pitch, no dew: South Africa bat if they win
+    return g
+
+
+class Report(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.saved = (game.RANK_ROLLOUTS, game.CONFIRM_ROLLOUTS)
+        game.RANK_ROLLOUTS, game.CONFIRM_ROLLOUTS = 12, 30
+
+    @classmethod
+    def tearDownClass(cls):
+        game.RANK_ROLLOUTS, game.CONFIRM_ROLLOUTS = cls.saved
+
+    def test_synced_dice_tie_options_together(self):
+        # Different opening bowlers, same synced seed: the futures stay strongly correlated,
+        # which is what lets the report measure small differences between options.
+        g = human_bowling_game()
+        caps = g.rollout_captains()
+
+        def runs(i, synced, bowler):
+            c = g.match.clone(seed=f"s{i}", synced=synced)
+            c.decide("bowling", bowler=bowler, plan="mix", field="balanced")
+            c.play(caps, max_balls=18)
+            return c.inn.runs
+
+        corr = {}
+        for synced in (False, True):
+            a = [runs(i, synced, "JJ Bumrah") for i in range(150)]
+            b = [runs(i, synced, "Arshdeep Singh") for i in range(150)]
+            corr[synced] = statistics.correlation(a, b)
+        self.assertGreater(corr[True], corr[False] + 0.2, corr)
+        self.assertEqual(runs(1, True, "JJ Bumrah"), runs(1, True, "JJ Bumrah"))
+
+    def test_settled_and_forced_calls_are_not_graded(self):
+        g = human_bowling_game()
+        entry = {"kind": "bowling", "innings": 1, "over": 0, "ball": 0,
+                 "snapshot": g.match.clone(), "choice": "JJ Bumrah"}
+        g.winprob = [{"innings": 1, "ball": 0, "x": 0, "p": 0.99}]
+        self.assertEqual(game.grade(g, entry)["verdict"], "settled")
+        g.winprob = [{"innings": 1, "ball": 0, "x": 0, "p": 0.5}]
+        r = game.grade(g, entry)
+        self.assertIn(r["verdict"], ("good", "costly", "close"))
+        self.assertNotEqual(r["alt"], "JJ Bumrah")
+        if r["verdict"] == "costly":
+            self.assertGreater(r["gain"], max(game.MIN_EFFECT, game.NOISE_MULT * r["gain_se"]))
+
+    def test_paired_difference(self):
+        mean, se = game.paired([1, 1, 0, 1], [1, 0, 0, 1])
+        self.assertAlmostEqual(mean, 0.25)
+        self.assertAlmostEqual(se, 0.25)
+
+    def test_report_counts_every_call_once(self):
+        g = human_bowling_game(seed=6)
+        while (r := g.play(until="call")) != "end":
+            if r == "call":
+                g.pick_batter(g.match.inn.yet_to_bat[0])
+        rep = g.build_report()
+        self.assertTrue(rep["ready"])
+        self.assertEqual(sum(rep["counts"].values()), rep["n_calls"])
+        self.assertGreater(rep["n_calls"], 10)
+        for c in rep["costly_calls"]:
+            self.assertGreater(c["gain"], game.MIN_EFFECT)
+        for c in rep["good_calls"]:
+            self.assertGreater(c["margin"], game.MIN_EFFECT)
+            self.assertLessEqual(c["gain"], c["gain_se"])
+
+
 if __name__ == "__main__":
     unittest.main()
