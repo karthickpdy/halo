@@ -352,3 +352,14 @@ attributed to "person (web game)". The eight baseline runs were re-exported by e
 (identical results), with their original settings, dates, usage and call times; decision-
 quality rows now link to run and match ids. Tests: attribution of every decision, scorecards
 adding up in every match, rebuild from the decisions file, web archive written once.
+
+## 2026-12-09 Reasoning text and win-chance curves in the records (for demos)
+
+- `ChatPolicy` now keeps the model's reasoning text (OpenRouter `message.reasoning`, or
+  `reasoning_details`) with each call's id, provider and token counts; it goes into the
+  decision's `call` field. Checked with one real gpt-oss-20b call (113 reasoning tokens kept).
+  The baseline sweep predates this, so its reasoning was not recorded and cannot be recovered.
+- India's matches record India's win chance at the start of every over (100 playouts, AI
+  captain continuing, separate dice so the match is unchanged; tested). The CLI measures it by
+  default (`--win-chance 100`, about 30 s a cup). Added to all eight baseline runs by exact
+  replay (98 India matches; deliveries asserted identical).

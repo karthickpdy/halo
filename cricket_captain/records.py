@@ -6,10 +6,12 @@ A run folder (written by llm_captain.run_cups(out_dir=...)) holds:
                          seeds, totals (calls, tokens, cost) and the headline metrics
     decisions.jsonl.gz   one line per decision: run, captain, match, position and score, the
                          exact prompt, the raw reply, the parsed action, validity, fallback,
-                         and the API call's id, token usage and time
+                         and the API call's id, token usage, reasoning text (when the model
+                         returns it) and time
     matches.jsonl.gz     one line per match (every match of every cup, including AI v AI):
-                         captains, XIs, toss, scorecards, fall of wickets, overs and every
-                         delivery with its commentary
+                         captains, XIs, toss, scorecards, fall of wickets, overs, every
+                         delivery with its commentary, and India's win chance at the start of
+                         every over (when the run measured it)
     cups.jsonl           one line per cup: final tables, knockout results, champion
 
 Matches are fully determined by the cup seed and the replies, so a run can be rebuilt from

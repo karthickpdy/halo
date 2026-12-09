@@ -112,7 +112,9 @@ class FakeEndpoint(BaseHTTPRequestHandler):
     def do_POST(self):
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         FakeEndpoint.seen.append((self.path, body, self.headers.get("Authorization")))
-        out = json.dumps({"choices": [{"message": {"content": '{"choice": "bowl"}'}}],
+        out = json.dumps({"id": "gen-test", "choices": [{"message": {"content": '{"choice": "bowl"}',
+                                                                  "reasoning": "Slow pitch, chase."},
+                                                      "finish_reason": "stop"}],
                           "usage": {"prompt_tokens": 100, "completion_tokens": 7}}).encode()
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
@@ -136,6 +138,8 @@ class Chat(unittest.TestCase):
             self.assertEqual(body["reasoning"], {"effort": "low"})
             self.assertIsNone(auth)                              # no key in the environment, none sent
             self.assertEqual(pol.usage["prompt_tokens"], 100)
+            self.assertEqual(pol.last["reasoning"], "Slow pitch, chase.")      # kept for the decision log
+            self.assertEqual(pol.last["id"], "gen-test")
         finally:
             httpd.shutdown()
             httpd.server_close()

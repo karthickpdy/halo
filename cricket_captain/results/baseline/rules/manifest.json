@@ -52,7 +52,7 @@
     "synced": true,
     "run_id": "20261209-reference-rules"
   },
-  "notes": "Reference captain, no model calls.",
+  "notes": "Reference captain, no model calls. India's per-over win chance added to the match records by exact replay on 2026-12-09 (100 playouts per over, AI captain continuing).",
   "files": {
     "decisions": "decisions.jsonl.gz",
     "matches": "matches.jsonl.gz",
@@ -62,5 +62,6 @@
     "decisions": 630,
     "matches": 45,
     "cups": 3
-  }
+  },
+  "win_chance_rollouts": 100
 }

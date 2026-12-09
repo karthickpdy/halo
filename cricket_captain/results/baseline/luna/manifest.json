@@ -66,7 +66,7 @@
     "synced": true,
     "run_id": "20261209-sweep-luna"
   },
-  "notes": "Played on 2026-12-09 through OpenRouter; re-exported into this format by exact replay of the recorded replies (every prompt checked). Per-call API ids and per-call token counts were not captured in the original run; usage holds the run's totals.",
+  "notes": "Played on 2026-12-09 through OpenRouter; re-exported into this format by exact replay of the recorded replies (every prompt checked). Per-call API ids and per-call token counts were not captured in the original run; usage holds the run's totals. India's per-over win chance added to the match records by exact replay on 2026-12-09 (100 playouts per over, AI captain continuing).",
   "files": {
     "decisions": "decisions.jsonl.gz",
     "matches": "matches.jsonl.gz",
@@ -82,5 +82,6 @@
     "prompt": 0.2,
     "completion": 1.2,
     "source": "OpenRouter list price, 2026-12-09"
-  }
+  },
+  "win_chance_rollouts": 100
 }

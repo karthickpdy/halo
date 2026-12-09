@@ -31,7 +31,7 @@ through OpenRouter) and `rules`, `random` (reference captains, no model calls).
 | `reply` | the model's raw reply |
 | `action` | the parsed call, when the reply was usable |
 | `valid`, `error`, `fallback` | whether it was usable; if not, why, and that the AI captain's call was played |
-| `call` | the API call: id, provider, prompt, completion and reasoning tokens, finish reason (runs recorded from 2026-12-09 on; the first sweep predates it) |
+| `call` | the API call: id, provider, prompt, completion and reasoning tokens, finish reason, and the model's reasoning text when it returns one (runs recorded after 2026-12-09; the baseline sweep predates it, so its reasoning was not kept) |
 | `seconds` | time the call took |
 
 ## A match (matches.jsonl.gz)
@@ -42,7 +42,10 @@ model id, "person (web game)" or the AI captain); `teams` (XI in batting order, 
 bowling card, fall of wickets, runs per over); `result`, `final_result` (with any super over),
 `winner`; `deliveries` (every ball: over, ball, bowler, batter, outcome, runs, score, wickets,
 player out, commentary); `decisions` (how many of the captain's calls belong to this match);
-`real_2024` (what happened in the real match, for reference only).
+`real_2024` (what happened in the real match, for reference only); `win_chance` (India's
+matches: India's chance of winning at the start of every over and at the end, from 100
+playouts of the rest of the match with the AI captain continuing for both sides; null for
+matches without India).
 
 ## Checking and replaying
 

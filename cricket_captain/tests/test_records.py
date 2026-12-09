@@ -57,6 +57,25 @@ class RunFolder(unittest.TestCase):
         self.assertEqual(again["cup_results"], self.summary["cup_results"])
 
 
+class WinChance(unittest.TestCase):
+    def test_curve_is_recorded_without_changing_the_matches(self):
+        plain, _ = L.run_cups(L.RulesPolicy(), cups=1, seed=81)
+        d = pathlib.Path(tempfile.mkdtemp())
+        measured, _ = L.run_cups(L.RulesPolicy(), cups=1, seed=81, win_chance=10, out_dir=d)
+        self.assertEqual(plain["cup_results"], measured["cup_results"])
+        matches = records.read_jsonl_gz(d / "matches.jsonl.gz")
+        for r in matches:
+            if "IND" not in r["teams"]:
+                self.assertIsNone(r["win_chance"])
+                continue
+            curve = r["win_chance"]["by_over"]
+            self.assertEqual(curve[0]["over"], 0)
+            self.assertTrue(all(0 <= c["p"] <= 1 for c in curve))
+            last = curve[-1]
+            self.assertTrue(last["final"])
+            self.assertEqual(last["p"], 1.0 if r["winner"] == "IND" else (0.5 if r["winner"] == "tie" else 0.0))
+
+
 class WebArchive(unittest.TestCase):
     def test_a_finished_web_match_is_saved(self):
         saved, game.ARCHIVE_DIR = game.ARCHIVE_DIR, tempfile.mkdtemp()

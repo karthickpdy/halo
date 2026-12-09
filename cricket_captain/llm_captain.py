@@ -614,7 +614,13 @@ class ChatPolicy:
         self.usage["prompt_tokens"] += u.get("prompt_tokens", 0)
         self.usage["completion_tokens"] += u.get("completion_tokens", 0)
         choice = data["choices"][0]
+        msg = choice.get("message") or {}
+        reasoning = msg.get("reasoning")
+        if not reasoning and msg.get("reasoning_details"):
+            reasoning = "\n".join(d.get("text") or d.get("summary") or "" for d in msg["reasoning_details"]
+                                  if isinstance(d, dict)) or None
         self.last = {"id": data.get("id"), "model": data.get("model"), "provider": data.get("provider"),
+                     "reasoning": reasoning,
                      "prompt_tokens": u.get("prompt_tokens"), "completion_tokens": u.get("completion_tokens"),
                      "reasoning_tokens": (u.get("completion_tokens_details") or {}).get("reasoning_tokens"),
                      "finish_reason": choice.get("finish_reason")}
@@ -630,7 +636,8 @@ class ChatPolicy:
 
 # ---------- evaluation ----------
 
-def run_cups(policy, cups=10, seed=0, synced=True, trace=None, out_dir=None, label=None, run_meta=None):
+def run_cups(policy, cups=10, seed=0, synced=True, trace=None, out_dir=None, label=None, run_meta=None,
+             win_chance=0):
     """Play `cups` World Cups with `policy` captaining India; returns (summary, trace).
 
     Every decision is tagged with the run, the captain and its match; every match of every cup
@@ -647,7 +654,7 @@ def run_cups(policy, cups=10, seed=0, synced=True, trace=None, out_dir=None, lab
         start = len(trace)
         cup = play_cup(seed + k, captain=lambda: ModelCaptain("IND", policy, trace),
                        pick_xi=model_pick_xi(policy, trace), choose=model_toss(policy, trace),
-                       synced=synced, label=label)
+                       synced=synced, label=label, win_chance=win_chance)
         fixture = None
         for i, r in enumerate(trace[start:], start):    # the XI call opens each of India's matches
             if r["kind"] == "xi":
@@ -678,6 +685,7 @@ def run_cups(policy, cups=10, seed=0, synced=True, trace=None, out_dir=None, lab
             "cups": cups, "seeds": list(range(seed, seed + cups)), "synced_dice": synced,
             "code": records.code_version(), "simulator_version": records.simulator_version(),
             "data": records.DATA_CREDIT, "usage": dict(getattr(policy, "usage", {})) or None,
+            "win_chance_rollouts": win_chance or None,
             "summary": {k: v for k, v in summary.items() if k != "cup_results"}, **meta}
         records.write_run(out_dir, manifest, trace, match_rows, cup_results)
     return summary, trace
@@ -760,6 +768,8 @@ def main():
     ap.add_argument("--confirm-spend", action="store_true", help="required for --policy chat (paid API calls)")
     ap.add_argument("--replay", help="re-run the cups of a recorded trace (no model calls) and check every prompt")
     ap.add_argument("--out-dir", help="write the publishable run folder here (default: runs/<run id>)")
+    ap.add_argument("--win-chance", type=int, default=100,
+                    help="playouts per over for India's win-chance curve in the match records (0: off)")
     a = ap.parse_args()
     if a.replay:
         summary, trace = replay(a.replay, a.cups, a.seed)
@@ -785,7 +795,8 @@ def main():
     if a.policy == "chat":
         pathlib.Path(out).mkdir(parents=True, exist_ok=True)
         policy.progress = open(pathlib.Path(out) / "progress.txt", "w", buffering=1)
-    summary, trace = run_cups(policy, a.cups, a.seed, out_dir=out, run_meta={"run_id": run_id})
+    summary, trace = run_cups(policy, a.cups, a.seed, out_dir=out, run_meta={"run_id": run_id},
+                              win_chance=a.win_chance)
     summary["seconds"] = round(time.time() - t0, 1)
     print(f"run folder: {out}")
     print(json.dumps(summary, indent=2))

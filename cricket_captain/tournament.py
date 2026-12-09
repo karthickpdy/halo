@@ -16,7 +16,7 @@ from dataclasses import dataclass
 
 from cricket_captain import cricsheet, records, squads
 from cricket_captain.ballmodel import BallModel
-from cricket_captain.engine import DefaultCaptain, Match, Orders
+from cricket_captain.engine import DefaultCaptain, Match, Orders, win_probability
 from cricket_captain.game import ai_pick_xi, bat_value, make_team
 
 RATINGS_BEFORE = "2024-06-19"       # the first Super 8 match
@@ -144,7 +144,7 @@ def innings_line(inn):
 
 
 class Cup:
-    def __init__(self, human="IND", seed=None, model=None, synced=False):
+    def __init__(self, human="IND", seed=None, model=None, synced=False, win_chance=0):
         self.id = uuid.uuid4().hex[:10]
         self.human = human
         self.seed = seed if seed is not None else random.randrange(1_000_000)
@@ -155,6 +155,7 @@ class Cup:
         self.lobbies = {}           # fixture id -> the web game's team sheet for the human side
         self.match_records = {}     # fixture id -> full publishable record of the match
         self.synced = synced        # synced dice: two captains on the same seed meet the same luck
+        self.win_chance = win_chance  # rollouts per over for the human side's win-chance curve (0: off)
         self.lock = threading.RLock()
 
     # ----- structure -----
@@ -270,9 +271,31 @@ class Cup:
                   title=f"{teams[a].name} v {teams[b].name}", venue=cond.venue, pitch=cond.pitch,
                   dew=cond.dew, baseline_pitch=BASELINE_PITCH, synced=self.synced)
         caps = {t: (captains or {}).get(t) or DefaultCaptain() for t in (a, b)}
-        m.play(caps)
-        self.record(fx, m, toss={"winner": winner, "choice": call}, labels=labels)
+        curve = None
+        if self.win_chance and self.human in (a, b):
+            curve = self.play_with_curve(m, caps, fx)
+        else:
+            m.play(caps)
+        self.record(fx, m, toss={"winner": winner, "choice": call}, labels=labels, win_chance=curve)
         return m
+
+    def play_with_curve(self, m, caps, fx):
+        """Play over by over, measuring the human side's win chance at the start of each over:
+        `win_chance` playouts from that position with the AI captain continuing for both sides.
+        The playouts use their own dice, so the match itself is unchanged."""
+        curve = []
+        rules = {t: DefaultCaptain() for t in m.teams}
+        while not m.result:
+            inn = m.inn
+            seed = random.Random(f"wc:{self.seed}:{fx.id}:{inn.number}:{inn.legal}").randrange(1 << 30)
+            curve.append({"innings": inn.number, "over": inn.over_number, "batting": inn.batting.short,
+                          "score": [inn.runs, inn.wickets],
+                          "p": round(win_probability(m, self.human, self.win_chance, rules, seed), 3)})
+            m.play(caps, stop_at_over_end=True)
+        curve.append({"innings": m.inn.number, "over": m.inn.over_number, "batting": m.inn.batting.short,
+                      "score": [m.inn.runs, m.inn.wickets], "final": True,
+                      "p": 1.0 if m.winner == self.human else (0.5 if m.winner == "tie" else 0.0)})
+        return curve
 
     def advance(self):
         """Play AI fixtures until the human side's next fixture (returned) or the end (None)."""
@@ -285,7 +308,7 @@ class Cup:
                     return fx
                 self.play_auto(fx)
 
-    def record(self, fx, m, toss=None, labels=None):
+    def record(self, fx, m, toss=None, labels=None, win_chance=None):
         """Store a finished match. `labels` names the captain of a side not led by the AI captain
         (a model id, or a person in the web game)."""
         with self.lock:
@@ -309,7 +332,8 @@ class Cup:
             self.match_records[fx.id] = records.match_record(
                 m, cup_seed=self.seed, fixture=fx.id, stage=fx.stage, date=fx.date,
                 captains={t: (labels or {}).get(t) or records.RULES_CAPTAIN for t in (a, b)},
-                toss=toss, final_result=text, super_over=so, synced_dice=self.synced, real_2024=fx.real)
+                toss=toss, final_result=text, super_over=so, synced_dice=self.synced, real_2024=fx.real,
+                win_chance={"team": self.human, "rollouts": self.win_chance, "by_over": win_chance} if win_chance else None)
             self._resolve()
             return res
 
@@ -368,11 +392,12 @@ class Cup:
         }
 
 
-def play_cup(seed, captain=None, pick_xi=None, choose=None, human="IND", model=None, synced=False, label=None):
+def play_cup(seed, captain=None, pick_xi=None, choose=None, human="IND", model=None, synced=False, label=None,
+             win_chance=0):
     """A whole tournament without a person. `captain()` builds the human side's captain for each
     match (default: the AI captain), so the same code measures rules, a base model and a trained
     one. Returns the finished Cup."""
-    cup = Cup(human=human, seed=seed, model=model, synced=synced)
+    cup = Cup(human=human, seed=seed, model=model, synced=synced, win_chance=win_chance)
     while True:
         fx = cup.advance()
         if fx is None:
