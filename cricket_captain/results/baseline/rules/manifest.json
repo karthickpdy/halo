@@ -1,0 +1,66 @@
+{
+  "run_id": "20261209-reference-rules",
+  "created_at": "2026-12-09T18:23:19+00:00",
+  "captain": {
+    "team": "IND",
+    "label": "AI captain through the text interface (RulesPolicy)",
+    "settings": null
+  },
+  "opponents": "AI captain (hand-written rules: cricket_captain.engine.DefaultCaptain); every side fields the XI it really played",
+  "competition": "T20 World Cup 2024 from the Super 8: two groups of four, semi-finals, final",
+  "cups": 3,
+  "seeds": [
+    1000,
+    1001,
+    1002
+  ],
+  "synced_dice": true,
+  "code": {
+    "commit": "27aff4c164e288e89b09754779cee79f8489db7b",
+    "dirty": true
+  },
+  "simulator_version": "80ebcc5be6555382",
+  "data": "Ball-by-ball data from Cricsheet (cricsheet.org), Open Data Commons Attribution License",
+  "usage": null,
+  "summary": {
+    "policy": "AI captain through the text interface (RulesPolicy)",
+    "cups": 3,
+    "cup_wins": 1,
+    "cup_win_rate": 0.333,
+    "cup_win_ci95": [
+      0.061,
+      0.792
+    ],
+    "stage_reached": {
+      "Semi-final": 1,
+      "Final": 1,
+      "Champions": 1
+    },
+    "matches": 14,
+    "match_win_rate": 0.643,
+    "decisions": {
+      "xi": 14,
+      "bowling": 267,
+      "batting": 265,
+      "new_batter": 78,
+      "toss": 6
+    },
+    "invalid": {},
+    "invalid_rate": 0.0,
+    "usage": {},
+    "seed": 1000,
+    "synced": true,
+    "run_id": "20261209-reference-rules"
+  },
+  "notes": "Reference captain, no model calls.",
+  "files": {
+    "decisions": "decisions.jsonl.gz",
+    "matches": "matches.jsonl.gz",
+    "cups": "cups.jsonl"
+  },
+  "counts": {
+    "decisions": 630,
+    "matches": 45,
+    "cups": 3
+  }
+}

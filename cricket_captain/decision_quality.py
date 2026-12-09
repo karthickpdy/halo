@@ -58,12 +58,8 @@ class Capture(L.ReplayPolicy):
 
 
 def records_for(tag):
-    """Recorded decisions of a model run, or a fresh run of the rules/random references."""
-    if tag in ("rules", "random"):
-        pol = L.RulesPolicy() if tag == "rules" else L.RandomPolicy(1)
-        return L.run_cups(pol, CUPS, SEED)[1]
-    with gzip.open(RESULTS / "baseline" / f"{tag}_trace.jsonl.gz", "rt") as f:
-        return [json.loads(line) for line in f]
+    """Recorded decisions of a run folder in results/baseline/<tag>/."""
+    return L.load_decisions(RESULTS / "baseline" / tag / "decisions.jsonl.gz")
 
 
 # ---------- actions ----------
@@ -151,7 +147,8 @@ def judge(rec, snap):
     regret, regret_se = paired(conf[best], conf[actual])
     adv, adv_se = paired(conf[actual], conf[rules])
     mean = lambda k: sum(conf[k]) / CONFIRM
-    return {"seq": rec["seq"], "cup_seed": rec["cup_seed"], "fixture": rec["fixture"], "kind": kind,
+    return {"seq": rec["seq"], "run_id": rec.get("run_id"), "match_id": rec.get("match_id"),
+            "captain": rec.get("captain"), "cup_seed": rec["cup_seed"], "fixture": rec["fixture"], "kind": kind,
             "innings": rec["innings"], "over": rec["over"], "valid": bool(rec.get("valid")),
             "actual": list(actual), "rules": list(rules), "best": list(best), "n_candidates": len(cands),
             "value_actual": round(mean(actual), 4), "value_rules": round(mean(rules), 4),

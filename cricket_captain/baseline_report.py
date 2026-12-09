@@ -2,9 +2,8 @@
 
     python3 -m cricket_captain.baseline_report          # prints the markdown tables
 
-Reads results/baseline/<tag>_summary.json and <tag>_trace.jsonl.gz (written by the sweep and
-checked by replay), and plays the rules captain and random answers on the same seeds as
-references. No model calls.
+Reads the run folders in results/baseline/<tag>/ (manifest.json, decisions.jsonl.gz). No
+model calls.
 """
 
 import collections
@@ -68,24 +67,25 @@ def invalid_breakdown(tag, trace):
     return "; ".join(f"{k}: {e} (x{n})" for (k, e), n in C.most_common(4)) or "none"
 
 
+def load(tag):
+    m = json.load(open(HERE / tag / "manifest.json"))
+    with gzip.open(HERE / tag / "decisions.jsonl.gz", "rt") as f:
+        return m, [json.loads(line) for line in f]
+
+
 def main():
-    seed, cups = 1000, 3
-    print(f"Same {cups} World Cups for every captain (seeds {seed}-{seed + cups - 1}, synced dice).\n")
+    print("Same 3 World Cups for every captain (seeds 1000-1002, synced dice).\n")
     print("| Captain | Thinking | Cups won | How far India got | India matches won (95% CI) | Invalid replies "
           "| Batting attack / defend | Attacking fields | Non-default plans | Cost |")
     print("|---|---|---|---|---|---|---|---|---|---|")
-    rules, rtr = L.run_cups(L.RulesPolicy(), cups, seed)
-    print(row("AI captain (hand-written rules)", "-", rules, rtr))
-    rnd, ntr = L.run_cups(L.RandomPolicy(1), cups, seed)
-    print(row("Random legal answers", "-", rnd, ntr))
+    for tag, name in (("rules", "AI captain (hand-written rules)"), ("random", "Random legal answers")):
+        m, tr = load(tag)
+        print(row(name, "-", m["summary"], tr))
     notes = []
-    for tag, name, thinking, pin, pout in MODELS:
-        s = json.load(open(HERE / f"{tag}_summary.json"))
-        with gzip.open(HERE / f"{tag}_trace.jsonl.gz", "rt") as f:
-            tr = [json.loads(line) for line in f]
-        u = s["usage"]
-        cost = u["prompt_tokens"] / 1e6 * pin + u["completion_tokens"] / 1e6 * pout
-        print(row(name, thinking, s, tr, f"${cost:.3f}"))
+    for tag, name, thinking, _, _ in MODELS:
+        m, tr = load(tag)
+        u = m["usage"]
+        print(row(name, thinking, m["summary"], tr, f"${m['cost_usd']:.3f}"))
         notes.append(f"- {name}: {len(tr)} decisions, {u['prompt_tokens']:,} prompt and "
                      f"{u['completion_tokens']:,} completion tokens; invalid: {invalid_breakdown(tag, tr)}")
     print("\nPer model:\n" + "\n".join(notes))

@@ -226,8 +226,9 @@ def cup_lobby(cup, fx):
     """The team sheet for the human side's next World Cup match (one per fixture)."""
     lb = cup.lobbies.get(fx.id)
     if lb is None or lb.id not in LOBBIES:
-        lb = G.Lobby(cup.scenario(fx), seed=cup.match_seed(fx), model=cup.model,
-                     on_end=lambda m, cup=cup, fx=fx: cup.record(fx, m), cup=(cup, fx.id))
+        lb = G.Lobby(cup.scenario(fx), seed=cup.match_seed(fx), model=cup.model, cup=(cup, fx.id))
+        lb.on_end = lambda m, cup=cup, fx=fx, lb=lb: cup.record(fx, m, toss=lb.toss_record(),
+                                                                labels={cup.human: "person (web game)"})
         cup.lobbies[fx.id] = lb
         remember(LOBBIES, lb)
     return lb
@@ -352,7 +353,10 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description="Captain's call: T20 captaincy game")
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--port", type=int, default=8765)
+    ap.add_argument("--archive", default=str(pathlib.Path(__file__).resolve().parent / "runs" / "web"),
+                    help="folder where every finished match is saved ('' to turn off)")
     args = ap.parse_args(argv)
+    G.ARCHIVE_DIR = args.archive or None
     for sc in squads.SCENARIOS.values():
         G.model_for(sc)                 # fit ratings before the first request
     server = serve(args.host, args.port)

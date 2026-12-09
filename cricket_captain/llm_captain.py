@@ -25,6 +25,7 @@ import argparse
 import json
 import math
 import os
+import pathlib
 import random
 import time
 import urllib.error
@@ -302,6 +303,19 @@ def messages_for(team_name, user):
 
 # ---------- the captain ----------
 
+def take_call_meta(policy):
+    """The API call's id, provider, token usage and finish reason, if the policy exposes them."""
+    meta = getattr(policy, "last", None)
+    if meta is not None:
+        policy.last = None
+    return meta
+
+
+def clear_call_meta(policy):
+    if hasattr(policy, "last"):
+        policy.last = None
+
+
 class ReplayMismatch(Exception):
     """A replay asked for a different decision (or saw a different prompt) than the trace holds."""
 
@@ -318,14 +332,20 @@ class ModelCaptain(Captain):
     def _ask(self, match, kind, user, ctx):
         msgs = messages_for(match.teams[self.team].name, user)
         t0 = time.time()
+        clear_call_meta(self.policy)
         try:
             reply = self.policy(msgs, ctx)
         except ReplayMismatch:
             raise
         except Exception as e:      # a failed call is a missing reply, recorded like a bad one
             reply, ctx["call_error"] = None, f"{type(e).__name__}: {e}"
-        rec = {"kind": kind, "team": self.team, "innings": match.inn.number, "over": match.inn.over_number,
-               "ball": match.inn.legal, "messages": msgs, "reply": reply, "seconds": round(time.time() - t0, 2)}
+        inn = match.inn
+        rec = {"kind": kind, "team": self.team, "innings": inn.number, "over": inn.over_number,
+               "ball": inn.legal, "batting": inn.batting.short, "score": [inn.runs, inn.wickets],
+               "target": inn.target, "messages": msgs, "reply": reply, "seconds": round(time.time() - t0, 2)}
+        meta = take_call_meta(self.policy)
+        if meta:
+            rec["call"] = meta
         if ctx.get("call_error"):
             rec["call_error"] = ctx["call_error"]
         self.trace.append(rec)
@@ -400,6 +420,7 @@ def model_pick_xi(policy, trace):
         ctx = {"kind": "xi", "cup": cup, "fixture": fx, "squad": squad, "names": names}
         rec = {"kind": "xi", "team": cup.human, "fixture": fx.id, "messages": msgs}
         t0 = time.time()
+        clear_call_meta(policy)
         try:
             reply = policy(msgs, ctx)
         except ReplayMismatch:
@@ -407,6 +428,9 @@ def model_pick_xi(policy, trace):
         except Exception as e:
             reply, rec["call_error"] = None, f"{type(e).__name__}: {e}"
         rec.update(reply=reply, seconds=round(time.time() - t0, 2))
+        meta = take_call_meta(policy)
+        if meta:
+            rec["call"] = meta
         trace.append(rec)
         try:
             raw = extract_json(reply).get("xi")
@@ -435,13 +459,18 @@ def model_toss(policy, trace):
                             prompt_toss(cond, f"T20 World Cup 2024, {fx.stage}", cup.squads[cup.human].country,
                                         opp.country))
         rec = {"kind": "toss", "team": cup.human, "fixture": fx.id, "messages": msgs}
+        clear_call_meta(policy)
+        t0 = time.time()
         try:
             reply = policy(msgs, {"kind": "toss", "cup": cup, "fixture": fx})
         except ReplayMismatch:
             raise
         except Exception as e:
             reply, rec["call_error"] = None, f"{type(e).__name__}: {e}"
-        rec["reply"] = reply
+        rec.update(reply=reply, seconds=round(time.time() - t0, 2))
+        meta = take_call_meta(policy)
+        if meta:
+            rec["call"] = meta
         trace.append(rec)
         try:
             choice = norm_option(extract_json(reply).get("choice"), ("bat", "bowl"))
@@ -460,7 +489,7 @@ def model_toss(policy, trace):
 class RulesPolicy:
     """Answers like the AI captain, written as a model would (full names, JSON in prose).
     Playing through the text pipeline must reproduce the AI captain's results."""
-    name = "rules"
+    name = "AI captain through the text interface (RulesPolicy)"
 
     def __call__(self, messages, ctx):
         from cricket_captain.tournament import toss_choice
@@ -485,7 +514,7 @@ class RulesPolicy:
 
 class RandomPolicy:
     """Random legal answers: a floor for any captain."""
-    name = "random"
+    name = "random legal answers (RandomPolicy)"
 
     def __init__(self, seed=0):
         self.rng = random.Random(seed)
@@ -545,6 +574,8 @@ class ChatPolicy:
         self.temperature, self.max_tokens, self.effort = temperature, max_tokens, reasoning_effort
         self.timeout, self.retries = timeout, retries
         self.usage = Counter()
+        self.last = None            # the latest call's id, provider and tokens (for the decision log)
+        self.progress = None        # optional file: one line per call
 
     def __call__(self, messages, ctx=None):
         key = os.environ.get(self.key_env)
@@ -582,49 +613,100 @@ class ChatPolicy:
         self.usage["calls"] += 1
         self.usage["prompt_tokens"] += u.get("prompt_tokens", 0)
         self.usage["completion_tokens"] += u.get("completion_tokens", 0)
-        return (data["choices"][0]["message"].get("content") or "")
+        choice = data["choices"][0]
+        self.last = {"id": data.get("id"), "model": data.get("model"), "provider": data.get("provider"),
+                     "prompt_tokens": u.get("prompt_tokens"), "completion_tokens": u.get("completion_tokens"),
+                     "reasoning_tokens": (u.get("completion_tokens_details") or {}).get("reasoning_tokens"),
+                     "finish_reason": choice.get("finish_reason")}
+        if self.progress:
+            self.progress.write(f"{self.usage['calls']} {(ctx or {}).get('kind', '?')} "
+                                f"{u.get('completion_tokens')} tokens {(choice['message'].get('content') or '')[:80]!r}\n")
+        return (choice["message"].get("content") or "")
+
+    def settings(self):
+        return {"model": self.model, "endpoint": self.base_url, "temperature": self.temperature,
+                "max_tokens": self.max_tokens, "reasoning": self.effort or "default"}
 
 
 # ---------- evaluation ----------
 
-def run_cups(policy, cups=10, seed=0, synced=True, trace=None):
-    """Play `cups` World Cups with `policy` captaining India; returns (summary, trace)."""
-    from cricket_captain.tournament import play_cup
+def run_cups(policy, cups=10, seed=0, synced=True, trace=None, out_dir=None, label=None, run_meta=None):
+    """Play `cups` World Cups with `policy` captaining India; returns (summary, trace).
+
+    Every decision is tagged with the run, the captain and its match; every match of every cup
+    (India's and AI v AI) is kept as a full record. With out_dir, the run is written as a
+    publishable folder (see records.py): manifest, decisions, matches, cups."""
+    from cricket_captain import records
+    from cricket_captain.tournament import FIXTURES, play_cup
     trace = trace if trace is not None else []
-    stages, matches, cup_results = Counter(), Counter(), []
+    meta = dict(run_meta or {})
+    label = label or getattr(policy, "name", type(policy).__name__)
+    run_id = meta.pop("run_id", None) or f"{time.strftime('%Y%m%d-%H%M%S')}-{label.split('/')[-1].split(':')[-1]}"
+    stages, played, cup_results, match_rows = Counter(), Counter(), [], []
     for k in range(cups):
         start = len(trace)
         cup = play_cup(seed + k, captain=lambda: ModelCaptain("IND", policy, trace),
-                       pick_xi=model_pick_xi(policy, trace), choose=model_toss(policy, trace), synced=synced)
+                       pick_xi=model_pick_xi(policy, trace), choose=model_toss(policy, trace),
+                       synced=synced, label=label)
         fixture = None
         for i, r in enumerate(trace[start:], start):    # the XI call opens each of India's matches
             if r["kind"] == "xi":
                 fixture = r["fixture"]
-            r.update(seq=i, cup_seed=seed + k, fixture=r.get("fixture", fixture))
+            fid = r.get("fixture", fixture)
+            r.update(seq=i, run_id=run_id, captain=label, cup_seed=seed + k, fixture=fid,
+                     match_id=f"{run_id}:{seed + k}:{fid}")
+        n_calls = Counter(r["fixture"] for r in trace[start:])
+        for fx in FIXTURES:
+            rec = cup.match_records[fx.id]
+            match_rows.append({"run_id": run_id, "match_id": f"{run_id}:{seed + k}:{fx.id}",
+                               "decisions": n_calls.get(fx.id, 0), **rec})
         stages[cup.human_stage()] += 1
         cup_results.append(cup_record(cup))
         for r in cup.results.values():
             if r["human"]:
-                matches["played"] += 1
-                matches["won"] += r["winner"] == "IND"
-    summary = summarize(policy, cups, stages, matches, trace)
-    summary.update(seed=seed, synced=synced, cup_results=cup_results)
+                played["played"] += 1
+                played["won"] += r["winner"] == "IND"
+    summary = summarize(policy, cups, stages, played, trace)
+    summary.update(seed=seed, synced=synced, cup_results=cup_results, run_id=run_id)
+    if out_dir:
+        manifest = {
+            "run_id": run_id, "created_at": meta.pop("created_at", None) or records.now(),
+            "captain": {"team": "IND", "label": label,
+                        "settings": policy.settings() if hasattr(policy, "settings") else None},
+            "opponents": records.RULES_CAPTAIN + "; every side fields the XI it really played",
+            "competition": "T20 World Cup 2024 from the Super 8: two groups of four, semi-finals, final",
+            "cups": cups, "seeds": list(range(seed, seed + cups)), "synced_dice": synced,
+            "code": records.code_version(), "simulator_version": records.simulator_version(),
+            "data": records.DATA_CREDIT, "usage": dict(getattr(policy, "usage", {})) or None,
+            "summary": {k: v for k, v in summary.items() if k != "cup_results"}, **meta}
+        records.write_run(out_dir, manifest, trace, match_rows, cup_results)
     return summary, trace
 
 
 def cup_record(cup):
-    """Every match of one cup: teams, toss, scores, result."""
+    """One cup: final group tables, every match's teams, toss, scores and result, the champion."""
+    from cricket_captain.tournament import GROUPS
     return {"seed": cup.seed, "champion": cup.champion, "india_reached": cup.human_stage(),
+            "groups": {g: cup.standings(g) for g in GROUPS},
             "matches": {fid: {k: r[k] for k in ("a", "b", "winner", "text", "scores", "toss", "batting_first",
                                                 "super_over", "human")}
                         for fid, r in cup.results.items()}}
 
 
-def replay(path, cups, seed, strict=True):
+def load_decisions(path):
+    path = str(path)
+    if path.endswith(".gz"):
+        import gzip
+        with gzip.open(path, "rt") as f:
+            return [json.loads(line) for line in f]
+    return [json.loads(line) for line in open(path)]
+
+
+def replay(path, cups, seed, strict=True, **kw):
     """Re-run the cups of a recorded trace from its replies; returns (summary, trace)."""
-    records = [json.loads(line) for line in open(path)]
+    records = load_decisions(path)
     pol = ReplayPolicy(records, strict)
-    summary, trace = run_cups(pol, cups, seed)
+    summary, trace = run_cups(pol, cups, seed, **kw)
     if pol.i != len(records):
         raise ReplayMismatch(f"the replay used {pol.i} of {len(records)} recorded decisions")
     return summary, trace
@@ -677,6 +759,7 @@ def main():
     ap.add_argument("--trace", help="write every decision (prompt, reply, action) to this JSONL file")
     ap.add_argument("--confirm-spend", action="store_true", help="required for --policy chat (paid API calls)")
     ap.add_argument("--replay", help="re-run the cups of a recorded trace (no model calls) and check every prompt")
+    ap.add_argument("--out-dir", help="write the publishable run folder here (default: runs/<run id>)")
     a = ap.parse_args()
     if a.replay:
         summary, trace = replay(a.replay, a.cups, a.seed)
@@ -697,8 +780,14 @@ def main():
     else:
         policy = RulesPolicy() if a.policy == "rules" else RandomPolicy(a.seed)
     t0 = time.time()
-    summary, trace = run_cups(policy, a.cups, a.seed)
+    run_id = f"{time.strftime('%Y%m%d-%H%M%S')}-{a.policy if a.policy != 'chat' else a.model.split('/')[-1]}"
+    out = a.out_dir or str(pathlib.Path(__file__).resolve().parent / "runs" / run_id)
+    if a.policy == "chat":
+        pathlib.Path(out).mkdir(parents=True, exist_ok=True)
+        policy.progress = open(pathlib.Path(out) / "progress.txt", "w", buffering=1)
+    summary, trace = run_cups(policy, a.cups, a.seed, out_dir=out, run_meta={"run_id": run_id})
     summary["seconds"] = round(time.time() - t0, 1)
+    print(f"run folder: {out}")
     print(json.dumps(summary, indent=2))
     if a.trace:
         with open(a.trace, "w") as f:

@@ -1,7 +1,9 @@
 """Scenario layer: squads with stats, the AI's team selection, bowling plans,
 the toss, a live game with a captain's report."""
 
+import json
 import math
+import pathlib
 import random
 import threading
 import time
@@ -21,6 +23,7 @@ MIN_EFFECT = 0.02       # a call is good or costly only if the gap beats 2 point
 NOISE_MULT = 2.0        # ...and twice its standard error
 SETTLED = 0.03          # below 3% or above 97% the match is treated as settled
 CHUNK = 8               # rollouts per turn of the game lock, so play never waits long
+ARCHIVE_DIR = None      # set by the server: every finished web match is saved here
 
 
 def model_for(scenario):
@@ -255,9 +258,20 @@ class Lobby:
         self.toss = {"won": won, "call": call, "coin": coin, "ai_choice": ai_choice}
         return self.toss
 
+    def toss_record(self):
+        """The toss as a match record states it: who won and what they chose."""
+        if not self.toss:
+            return None
+        human, opp = self.scenario.human.short, self.scenario.opponent.short
+        if self.toss["won"]:
+            return {"winner": human, "choice": self.toss.get("choice")}
+        return {"winner": opp, "choice": self.toss["ai_choice"]}
+
     def start(self, choice=None):
         if not self.sheet or not self.toss:
             raise ValueError("pick your XI and do the toss first")
+        if self.toss["won"]:
+            self.toss["choice"] = choice
         if self.toss["won"]:
             if choice not in ("bat", "bowl"):
                 raise ValueError("choose to bat or bowl")
@@ -371,10 +385,34 @@ class Game:
             self.ended = True
             if self.on_end:
                 self.on_end(m)          # e.g. the World Cup records the result (and any super over)
+            self.archive()
             self.winprob.append({"innings": len(m.innings), "ball": m.inn.legal,
                                  "x": round(m.inn.legal / 6 + (m.innings[0].overs if len(m.innings) == 2 else 0), 3),
                                  "p": 1.0 if m.winner == self.human else (0.5 if m.winner == "tie" else 0.0)})
         return "end"
+
+    def archive(self):
+        """Save the finished match (full record and the person's decisions) when the server
+        sets ARCHIVE_DIR. Written once, at the end of the match."""
+        if not ARCHIVE_DIR:
+            return
+        from cricket_captain import records
+        lb = self.lobby
+        human_moves = [{k: e.get(k) for k in ("kind", "innings", "over", "ball", "choice", "plan", "field",
+                                              "bowler", "batter", "level", "before")} for e in self.log if "choice" in e]
+        rec = records.match_record(
+            self.match, game_id=self.id, created_at=records.now(), scenario=self.scenario.id,
+            seed=lb.seed, conditions=self.conditions.describe(),
+            captains={self.human: "person (web game)", self.ai: records.RULES_CAPTAIN},
+            toss=lb.toss_record(), cup=({"id": self.cup[0].id, "seed": self.cup[0].seed, "fixture": self.cup[1]}
+                                        if self.cup else None),
+            code=records.code_version(), simulator_version=records.simulator_version())
+        rec["human_decisions"] = human_moves
+        rec["notices"] = list(self.notices)
+        path = pathlib.Path(ARCHIVE_DIR)
+        path.mkdir(parents=True, exist_ok=True)
+        with open(path / f"{time.strftime('%Y%m%d-%H%M%S')}-{self.id}.json", "w") as f:
+            json.dump(rec, f, indent=1)
 
     def _log_decision(self, kind, **info):
         m = self.match

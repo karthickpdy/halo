@@ -339,3 +339,16 @@ on 150 fresh ones; rest of the match played by the AI captain). Table and readin
 -0.23 ± 0.14, random -0.43 ± 0.17; gpt-oss-120b +0.03 ± 0.10, Gemma +0.10 ± 0.12, Inkling
 +0.17 ± 0.10, Luna +0.14 ± 0.11. The AI captain itself gives away 0.31 ± 0.12 a call against
 the best candidate. 30 minutes on 8 cores, no API cost.
+
+## 2026-12-09 Publishable records (Srini: "properly attributed and logged ... everything we can publish")
+
+Every run is now a folder: manifest (captain model id and settings, opponents, seeds, code
+commit, simulator source hash, usage, cost, metrics), decisions (each tagged with run, captain,
+match id and position; prompt, reply, action, validity, fallback; API call id and token counts
+from now on), matches (all 15 per cup with captains, XIs, toss, scorecards, fall of wickets,
+runs per over, every delivery) and cups (tables, results, champion). `records.py` builds them;
+`run_cups(out_dir=...)` and the CLI write them. Web-game matches are archived to `runs/web/`
+attributed to "person (web game)". The eight baseline runs were re-exported by exact replay
+(identical results), with their original settings, dates, usage and call times; decision-
+quality rows now link to run and match ids. Tests: attribution of every decision, scorecards
+adding up in every match, rebuild from the decisions file, web archive written once.

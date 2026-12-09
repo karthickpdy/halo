@@ -1,6 +1,6 @@
 # Results: how good are language models as T20 captains before training?
 
-Written for the panel. Every number here comes from files in `results/baseline/` and can be
+Written for the panel. Every number here comes from the run folders in `results/` and can be
 regenerated with the commands at the end. Planned work is labelled as planned.
 
 ## The task
@@ -84,19 +84,28 @@ Per model:
 4. **Bigger is not reliably better here.** gpt-oss-120b and Gemma did best on results; the
    reference GPT-5.6 Luna did not clearly beat them, at three to five times the cost.
 
-## How decisions are recorded, checked and replayed
+## How every match is recorded, attributed, checked and replayed
 
-Each decision is one JSON line: cup seed, fixture, innings, over, ball, the exact prompt
-(system and user messages), the raw reply, the parsed action, whether it was valid, the error
-and fallback if not, and the call time. `cup_results` in each summary holds every match of
-every cup (teams, toss, scores, result).
+Every run is a folder in `results/baseline/<run>/` (layout and fields in
+[results/README.md](../results/README.md)):
 
-A match is fully determined by its cup seed and the replies, so a recorded run can be rebuilt
-without the model: `ReplayPolicy` feeds the replies back and checks that every prompt equals
-the recorded one, which proves the game state at each decision is identical. All six runs
-replay exactly (3,243 decisions). Changing a single reply makes the replay diverge and stop
-(tested). The same replay gives the exact state at any decision, which is what the training
-reward needs.
+- `manifest.json`: who captained (model id, endpoint, temperature, max tokens, reasoning
+  setting), the opponents, seeds, code commit, a hash of the simulator's source, usage, cost
+  and the headline metrics.
+- `decisions.jsonl.gz`: every decision with its run, captain, match id and position (innings,
+  over, ball, score, target), the exact prompt, the raw reply, the parsed call, validity, the
+  fallback if any, and (for runs from now on) the API call's id and token counts.
+- `matches.jsonl.gz`: all 15 matches of every cup, AI v AI included, each with both captains,
+  XIs, toss, scorecards, fall of wickets, runs per over and every delivery with commentary.
+- `cups.jsonl`: final group tables, every result and the champion.
+
+A match is fully determined by its cup seed and the replies, so a run can be rebuilt without
+the model: `ReplayPolicy` feeds the replies back and checks that every prompt equals the
+recorded one. All eight runs (six models, two references) replay exactly and were re-exported
+into this format that way; a changed reply makes the replay stop (tested), and scorecards are
+checked to add up in every match (tested). The same replay gives the exact state at any
+decision, which is what the training reward needs. Matches played in the web game are saved
+the same way, attributed to "person (web game)".
 
 ## Decision quality: the low-noise measure (done 2026-12-09)
 
@@ -155,7 +164,7 @@ next-batter choice, 6% invalid replies), and the same paired comparison gives a 
 reward. Success is measured on this table: moving from -0.24 a call to above zero, and towards
 the 0.31-point headroom the rules leave.
 
-Data: `results/decision_quality/<captain>_decisions.jsonl.gz` (every judged call: position,
+Data: `results/decision_quality/<captain>_decisions.jsonl.gz` (every judged call, linked to its run and match: position,
 call made, AI captain's call, best candidate, values, paired differences and their standard
 errors) and `<captain>_summary.json`. Regenerate: `python3 -m cricket_captain.decision_quality`
 (about 30 minutes on 8 cores; no model calls).
@@ -171,7 +180,7 @@ errors) and `<captain>_summary.json`. Regenerate: `python3 -m cricket_captain.de
 ```bash
 python3 -m cricket_captain.baseline_report                    # the results table, from results/baseline
 python3 -m cricket_captain.decision_quality                   # the decision-quality table (about 30 min, 8 cores)
-python3 -m cricket_captain.llm_captain --replay <trace.jsonl> --cups 3 --seed 1000   # rebuild a run (gunzip first)
+python3 -m cricket_captain.llm_captain --replay cricket_captain/results/baseline/oss20b/decisions.jsonl.gz --cups 3 --seed 1000
 python3 -m cricket_captain.llm_captain --policy chat --model openai/gpt-oss-20b --cups 3 --seed 1000 \
-    --env-file .env --trace runs/oss20b.jsonl --confirm-spend   # a new run (paid API calls)
+    --env-file .env --confirm-spend                             # a new run folder in runs/ (paid API calls)
 ```

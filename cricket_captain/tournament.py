@@ -14,7 +14,7 @@ import threading
 import uuid
 from dataclasses import dataclass
 
-from cricket_captain import cricsheet, squads
+from cricket_captain import cricsheet, records, squads
 from cricket_captain.ballmodel import BallModel
 from cricket_captain.engine import DefaultCaptain, Match, Orders
 from cricket_captain.game import ai_pick_xi, bat_value, make_team
@@ -153,6 +153,7 @@ class Cup:
         self.results = {}           # fixture id -> result dict
         self.slots = {}             # "1st Group 1" -> team short
         self.lobbies = {}           # fixture id -> the web game's team sheet for the human side
+        self.match_records = {}     # fixture id -> full publishable record of the match
         self.synced = synced        # synced dice: two captains on the same seed meet the same luck
         self.lock = threading.RLock()
 
@@ -249,7 +250,7 @@ class Cup:
     def match_seed(self, fx):
         return random.Random(f"cup:{self.seed}:{fx.id}").randrange(1_000_000)
 
-    def play_auto(self, fx, captains=None, pick_xi=None, choose=None):
+    def play_auto(self, fx, captains=None, pick_xi=None, choose=None, labels=None):
         """Play a fixture without a person: the AI captains both sides unless `captains` maps a
         team to a captain. `pick_xi(cup, fx, team) -> xi` and `choose(cup, fx, team) -> 'bat'|'bowl'`
         override team selection and the toss choice for teams that supply them."""
@@ -270,7 +271,7 @@ class Cup:
                   dew=cond.dew, baseline_pitch=BASELINE_PITCH, synced=self.synced)
         caps = {t: (captains or {}).get(t) or DefaultCaptain() for t in (a, b)}
         m.play(caps)
-        self.record(fx, m, toss={"winner": winner, "choice": call})
+        self.record(fx, m, toss={"winner": winner, "choice": call}, labels=labels)
         return m
 
     def advance(self):
@@ -284,7 +285,9 @@ class Cup:
                     return fx
                 self.play_auto(fx)
 
-    def record(self, fx, m, toss=None):
+    def record(self, fx, m, toss=None, labels=None):
+        """Store a finished match. `labels` names the captain of a side not led by the AI captain
+        (a model id, or a person in the web game)."""
         with self.lock:
             if fx.id in self.results:
                 return self.results[fx.id]
@@ -303,6 +306,10 @@ class Cup:
                               second.batting.short: innings_line(second) + f" ({second.overs_str})"},
                    "toss": toss, "human": self.human in (a, b)}
             self.results[fx.id] = res
+            self.match_records[fx.id] = records.match_record(
+                m, cup_seed=self.seed, fixture=fx.id, stage=fx.stage, date=fx.date,
+                captains={t: (labels or {}).get(t) or records.RULES_CAPTAIN for t in (a, b)},
+                toss=toss, final_result=text, super_over=so, synced_dice=self.synced, real_2024=fx.real)
             self._resolve()
             return res
 
@@ -361,7 +368,7 @@ class Cup:
         }
 
 
-def play_cup(seed, captain=None, pick_xi=None, choose=None, human="IND", model=None, synced=False):
+def play_cup(seed, captain=None, pick_xi=None, choose=None, human="IND", model=None, synced=False, label=None):
     """A whole tournament without a person. `captain()` builds the human side's captain for each
     match (default: the AI captain), so the same code measures rules, a base model and a trained
     one. Returns the finished Cup."""
@@ -371,6 +378,6 @@ def play_cup(seed, captain=None, pick_xi=None, choose=None, human="IND", model=N
         if fx is None:
             return cup
         caps = {human: captain()} if captain else None
-        cup.play_auto(fx, captains=caps,
+        cup.play_auto(fx, captains=caps, labels={human: label} if label else None,
                       pick_xi=(lambda c, f, t: pick_xi(c, f) if t == human else None) if pick_xi else None,
                       choose=(lambda c, f, t: choose(c, f) if t == human else None) if choose else None)
