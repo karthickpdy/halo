@@ -10,8 +10,9 @@ replaying the match from that moment with each alternative. The same decisions
 are exposed as JSON so a model can play, be measured and be trained (SFT, then
 Halo environment GRPO).
 
-Showcase: India v South Africa, 2024 T20 World Cup final. Player ratings use
-only matches played before it.
+Two ways to play: the 2024 T20 World Cup from the Super 8 (captain India through
+three group matches, the semi-final and the final; every other match is AI v AI),
+or just the final against South Africa. Player ratings use only earlier matches.
 
 ## Play
 
@@ -25,7 +26,7 @@ and fits the ratings (a few seconds).
 ## Check
 
 ```bash
-python3 -m unittest discover -s cricket_captain/tests -t .   # 38 tests
+python3 -m unittest discover -s cricket_captain/tests -t .   # 45 tests
 python3 -m cricket_captain.replay --n 2000                   # replay real IPL finals against reality
 python3 -m cricket_captain.replay --season 2023               # league-wide scoring check
 ```
@@ -40,6 +41,7 @@ python3 -m cricket_captain.replay --season 2023               # league-wide scor
 | `squads.py` | Squads of 15 with batting hands and bowling styles, conditions, scenarios |
 | `engine.py` | Match rules, standing orders, decision points, AI captains |
 | `game.py` | Team selection, bowling plans, toss, live game, captain's report |
+| `tournament.py` | The 2024 World Cup from the Super 8: tables, net run rate, super overs, knockouts |
 | `server.py`, `web/` | The web game |
 | `replay.py`, `presets.py` | Validation against real IPL finals |
 | `docs/` | Design spec and project log |

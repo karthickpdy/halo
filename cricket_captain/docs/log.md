@@ -123,3 +123,51 @@ points. The report now says so instead of handing out verdicts.
 Implication for training: single-decision win-chance rewards are weak and noisy at this
 grain. Rewards for a model will need these paired, synced estimates, larger rollout
 counts, or decisions that matter more (selection, death-over plans, chase tempo).
+
+## 2026-12-08 World Cup mode: the 2024 Super 8, semi-finals and final
+
+Srini's idea: evaluate a captain by how often it wins the World Cup. Decision: cup-win rate
+is the headline evaluation; training uses single decisions and matches (a cup is about 5
+matches and 150 decisions for one sparse signal).
+
+Built (`tournament.py`): the real Super 8 groups, fixtures and grounds; points, then net run
+rate (a side bowled out counts its full overs); super overs for ties (repeated if tied, the
+side batting second bats first); semi-finals 1st v 2nd across groups; final in Bridgetown.
+India is the human or model side; every other match is AI v AI. `play_cup(seed, captain)`
+plays a whole cup without a person. Web game: a World Cup hub (next match, tables,
+knockouts, results beside what happened in 2024) around the existing team sheet and match.
+
+Data decisions:
+- Ratings use matches before 2024-06-19 (the first Super 8 match).
+- T20Is now include the USA's matches against full members (8 before the Super 8). USA
+  players have thin records, shrink toward an average international player, and so are
+  probably rated above their real level.
+- Cricsheet publishes no Afghanistan matches. 9 of their 15 have IPL records (Rashid, Noor,
+  Naveen, Farooqi, Gurbaz, Omarzai, Nabi, Mujeeb, Naib); the other 6 are average players.
+  The team picker now rates specialist batters with no data as average, not as non-batters.
+- Scoring level: first tried the World Cup matches before the Super 8, as for the final.
+  The simulated first innings averaged about 120, because the group stage on record was
+  mostly on low-scoring US pitches (first innings 113 there, 175 in the Caribbean). Now
+  T20Is in the Caribbean from 2022-06 to before the Super 8 (20 matches, first innings 171),
+  treated as flat pitches; slow, turning and green grounds score less than that.
+- A squad mistake caught by cross-checking Cricsheet's person ids: "CJ Green" is Chris Green;
+  Cameron Green is "C Green".
+
+Checks (150 simulated cups): first innings by ground against 2024 reality:
+
+| Ground | Simulated mean | Real 2024 first innings |
+|---|---|---|
+| Antigua (flat) | 174 | 194, 140, 196, 135 |
+| St Lucia (flat) | 180 | 180, 163, 205 |
+| Bridgetown (slow) | 146 | 181, 128, 115, 176 |
+| St Vincent (slow) | 142 | 148, 115 |
+| Tarouba (green) | 150 | 56 |
+| Guyana (turning) | 146 | 171 |
+| All | 160 | 164 (Super 8 and knockouts) |
+
+Baseline, AI captain for India, 400 cups: India win 24.0% (West Indies 21.0, Australia
+16.5, England 13.8, South Africa 11.5, USA 6.0, Bangladesh 4.2, Afghanistan 3.0). India
+reach the semi-final or better 77% of the time. A whole cup simulates in about 0.1 s.
+
+Squad attributes still to check are listed in `squads.TO_CHECK`. Fixture results shown for
+reference were written from public records and do not affect the simulation.

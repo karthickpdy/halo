@@ -60,6 +60,49 @@ button:disabled { cursor: not-allowed; opacity: .45; }
 .scenario h2 { font-size: 2.2rem; margin: 0; }
 .scenario p { margin: .3rem 0; }
 .home-row { display: flex; gap: 2rem; flex-wrap: wrap; align-items: end; margin: 1.2rem 0; }
+.modes { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 1.2rem; align-items: stretch; }
+.mode { background: var(--paper); border: 1.5px solid var(--rule); border-radius: 10px; padding: 1.2rem 1.4rem;
+  display: flex; flex-direction: column; gap: .6rem; align-items: flex-start; }
+.mode p { margin: 0; max-width: 60ch; }
+.mode.featured { border: 2px solid var(--ink); }
+.mode.featured h2 { font-size: 2.4rem; line-height: 1; margin: 0; }
+.mode #scenarioCard h2 { font-size: 1.6rem; margin: 0 0 .2rem; }
+.mode fieldset { border: 0; padding: 0; margin: 0; }
+.mode legend { font-weight: 600; margin-bottom: .3rem; }
+.mode .primary, .mode .ghost { margin-top: auto; }
+.adv { margin-top: 1rem; }
+
+/* ---------- World Cup hub ---------- */
+.chip-team { display: inline-block; min-width: 2.6rem; padding: .05rem .3rem; border-radius: 4px; text-align: center;
+  font: 700 .82rem/1.4 var(--display); letter-spacing: .03em; vertical-align: middle; }
+.chip-team.tbd { background: var(--rule); color: var(--muted); }
+.cup-next { margin-bottom: 1.2rem; }
+.next-card, .cup-banner { background: var(--paper); border: 2px solid var(--ink); border-radius: 10px; padding: 1rem 1.3rem; }
+.next-card h2 { font-size: 2.3rem; line-height: 1.1; margin: .1rem 0 .3rem; display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+.next-card h2 .chip-team { font-size: 1rem; }
+.next-card p, .cup-banner p { margin: .2rem 0 .6rem; }
+.cup-banner h2 { font-size: 2.1rem; margin: 0 0 .2rem; }
+.cup-banner.won { border-color: var(--good); box-shadow: inset 6px 0 0 var(--good); }
+.cup-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 1.5rem; margin-bottom: 1.2rem; }
+.cup-groups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.2rem; }
+.group table td:first-child { white-space: nowrap; }
+.group tr.you td { font-weight: 600; background: rgba(31, 95, 191, .07); }
+.group tr.through td:first-child { box-shadow: inset 3px 0 0 var(--good); }
+.cup-bracket { display: flex; flex-direction: column; gap: .6rem; }
+.ko { border: 1.5px solid var(--rule); border-radius: 8px; padding: .45rem .6rem; background: var(--paper); }
+.ko.final { border-color: var(--ink); }
+.ko .hint { margin: 0 0 .25rem; font-size: .82rem; }
+.ko-team { display: grid; grid-template-columns: auto 1fr auto; gap: .45rem; align-items: center; padding: .12rem 0; }
+.ko-team b { font-weight: 500; font-variant-numeric: tabular-nums; color: var(--muted); }
+.ko-team.won span, .ko-team.won b { font-weight: 700; color: var(--ink); }
+.ko-team.you span { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.cup-fixtures { list-style: none; padding: 0; margin: .3rem 0 0; }
+.cup-fixtures li { display: grid; grid-template-columns: 4.2rem minmax(0, 1.2fr) minmax(0, 1.3fr); gap: .8rem;
+  padding: .5rem .3rem; border-bottom: 1px solid var(--rule); align-items: baseline; }
+.cup-fixtures li.you { background: rgba(31, 95, 191, .06); }
+.cup-fixtures .when { color: var(--muted); font-variant-numeric: tabular-nums; }
+.cup-fixtures .what b { margin-left: .2rem; }
+.cup-fixtures .what .hint, .cup-fixtures .real { display: block; margin: .1rem 0 0; font-size: .82rem; color: var(--muted); }
 fieldset { border: 0; padding: 0; margin: 0; }
 legend { font-weight: 600; margin-bottom: .35rem; }
 .adv summary { cursor: pointer; font-weight: 600; }
@@ -262,7 +305,9 @@ tfoot td { border-bottom: 0; font-weight: 600; }
 
 @media (max-width: 900px) {
   .board { grid-template-columns: 1fr; gap: .6rem; }
-  .grid, .sheet-grid, .sc { grid-template-columns: 1fr; }
+  .grid, .sheet-grid, .sc, .modes, .cup-grid, .cup-groups { grid-template-columns: 1fr; }
+  .cup-fixtures li { grid-template-columns: 3.6rem minmax(0, 1fr); }
+  .cup-fixtures .res { grid-column: 2; }
   .crease { grid-template-columns: 1fr; }
   .strip { grid-template-columns: repeat(10, minmax(0, 1fr)); }
   .keys { display: none; }

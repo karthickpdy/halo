@@ -23,6 +23,10 @@ SOURCES = {   # source -> (archive URL, folder, competition label)
 # T20Is between these sides only: associate cricket plays at a different level.
 FULL_MEMBERS = {"India", "Australia", "England", "Pakistan", "South Africa", "New Zealand",
                 "West Indies", "Sri Lanka", "Bangladesh", "Afghanistan", "Ireland", "Zimbabwe"}
+# T20Is kept: between full members, plus the USA's against them (World Cup 2024 Super 8 side).
+# Cricsheet publishes no Afghanistan matches; their players are rated from the IPL where they play.
+ELIGIBLE = FULL_MEMBERS | {"United States of America"}
+CACHE_VERSION = 2               # bump when the filter changes, so cached pickles are rebuilt
 
 TEAM_SHORT = {
     "Chennai Super Kings": "CSK", "Mumbai Indians": "MI", "Kolkata Knight Riders": "KKR",
@@ -34,7 +38,7 @@ TEAM_SHORT = {
     "Gujarat Lions": "GL", "Kochi Tuskers Kerala": "KTK",
     "India": "IND", "South Africa": "SA", "Australia": "AUS", "England": "ENG", "Pakistan": "PAK",
     "New Zealand": "NZ", "West Indies": "WI", "Sri Lanka": "SL", "Bangladesh": "BAN",
-    "Afghanistan": "AFG", "Ireland": "IRE", "Zimbabwe": "ZIM",
+    "Afghanistan": "AFG", "Ireland": "IRE", "Zimbabwe": "ZIM", "United States of America": "USA",
 }
 
 
@@ -168,7 +172,7 @@ def fetch(source="ipl", force=False):
 
 def load_matches(source="ipl", refresh=False):
     """All matches of one source, oldest first. Parsed once, then cached."""
-    cache = DATA / f"{source}.pkl"
+    cache = DATA / f"{source}-v{CACHE_VERSION}.pkl"
     if cache.exists() and not refresh:
         with cache.open("rb") as f:
             return pickle.load(f)
@@ -180,7 +184,8 @@ def load_matches(source="ipl", refresh=False):
         info = raw["info"]
         if info.get("gender", "male") != "male" or info.get("match_type") not in (None, "T20", "IT20"):
             continue
-        if label == "T20I" and not set(info.get("teams", [])) <= FULL_MEMBERS:
+        teams = set(info.get("teams", []))
+        if label == "T20I" and not (teams <= ELIGIBLE and teams & FULL_MEMBERS):
             continue
         matches.append(parse_match(p.stem, raw, label))
     matches.sort(key=lambda m: (m.date, m.id))
@@ -190,7 +195,7 @@ def load_matches(source="ipl", refresh=False):
 
 
 def load_all(refresh=False):
-    """IPL and full-member T20Is together, oldest first."""
+    """IPL and eligible T20Is together, oldest first."""
     out = load_matches("ipl", refresh) + load_matches("t20i", refresh)
     return sorted(out, key=lambda m: (m.date, m.id))
 

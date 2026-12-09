@@ -204,8 +204,9 @@ class Innings:
 class Match:
     def __init__(self, model, batting_first, fielding_first, overs=20, overs_second=None,
                  target=None, seed=None, title="", venue="", pitch="slow", dew="none",
-                 orders=None, form=True, baseline_pitch=None):
+                 orders=None, form=True, baseline_pitch=None, wickets=10):
         self.model = model
+        self.wickets = wickets      # wickets that end an innings (2 in a super over)
         self.teams = {batting_first.short: batting_first, fielding_first.short: fielding_first}
         self.overs_second = overs_second or overs
         self.target_override = target
@@ -459,7 +460,7 @@ class Match:
             self._log(inn, over, bat.name, "W", 0,
                       f"OUT! {inn.batting.display(victim)} {text}, {card.runs} ({card.balls})",
                       player_out=victim, free_hit=free_hit)
-            if inn.wickets < 10 and inn.yet_to_bat and not self._innings_complete(inn):
+            if inn.wickets < self.wickets and inn.yet_to_bat and not self._innings_complete(inn):
                 self.pending.insert(0, ("new_batter", inn.batting.short))
         elif out == "bye":
             inn.runs += 1
@@ -565,7 +566,7 @@ class Match:
             player_out, free_hit, tags))
 
     def _innings_complete(self, inn):
-        return (inn.legal >= inn.overs * 6 or inn.wickets >= 10
+        return (inn.legal >= inn.overs * 6 or inn.wickets >= self.wickets
                 or (inn.target is not None and inn.runs >= inn.target)
                 or (inn.striker is None and not inn.yet_to_bat)
                 or (inn.non_striker is None and not inn.yet_to_bat))

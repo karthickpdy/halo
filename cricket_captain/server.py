@@ -15,10 +15,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from cricket_captain import game as G
 from cricket_captain import mechanics as mx
 from cricket_captain import squads
+from cricket_captain import tournament as T
 
 WEB = pathlib.Path(__file__).resolve().parent / "web"
 MAX_ITEMS = 64
-LOBBIES, GAMES = OrderedDict(), OrderedDict()
+LOBBIES, GAMES, CUPS = OrderedDict(), OrderedDict(), OrderedDict()
 STORE_LOCK = threading.Lock()
 
 
@@ -187,7 +188,17 @@ def state_json(g, since=0, notices_since=0):
         "levels": list(mx.AGGRESSION), "level_text": mx.AGGRESSION_TEXT,
         "plans": list(mx.PLANS), "plan_text": mx.PLAN_TEXT,
         "fields": list(mx.FIELDS), "field_text": mx.FIELD_TEXT,
+        "cup": cup_link(g),
     }
+
+
+def cup_link(g):
+    """For a World Cup match: the cup's id and the recorded result (which includes a super over)."""
+    if not g.cup:
+        return None
+    cup, fid = g.cup
+    r = cup.results.get(fid)
+    return {"id": cup.id, "fixture": fid, "stage": T.FIXTURE[fid].stage, "result": r["text"] if r else None}
 
 
 # ---------- endpoints ----------
@@ -196,6 +207,24 @@ def get_lobby(body):
     lb = LOBBIES.get(body.get("lobby", ""))
     if not lb:
         raise LookupError("this team sheet has expired: start again")
+    return lb
+
+
+def get_cup(body):
+    cup = CUPS.get(body.get("cup", ""))
+    if not cup:
+        raise LookupError("this World Cup has expired: start a new one")
+    return cup
+
+
+def cup_lobby(cup, fx):
+    """The team sheet for the human side's next World Cup match (one per fixture)."""
+    lb = cup.lobbies.get(fx.id)
+    if lb is None or lb.id not in LOBBIES:
+        lb = G.Lobby(cup.scenario(fx), seed=cup.match_seed(fx), model=cup.model,
+                     on_end=lambda m, cup=cup, fx=fx: cup.record(fx, m), cup=(cup, fx.id))
+        cup.lobbies[fx.id] = lb
+        remember(LOBBIES, lb)
     return lb
 
 
@@ -216,6 +245,20 @@ def api(path, body):
                      int(seed) if seed not in (None, "") else None)
         remember(LOBBIES, lb)
         return lb.setup_json()
+    if path == "/api/cup/new":
+        seed = body.get("seed")
+        cup = T.Cup(seed=int(seed) if seed not in (None, "") else None)
+        remember(CUPS, cup)
+        return cup.state_json()
+    if path == "/api/cup/state":
+        return get_cup(body).state_json()
+    if path == "/api/cup/next":
+        # Play the other sides' matches up to the human side's next one, then hand over its team
+        # sheet. Once the human side is out, this plays the rest of the tournament.
+        cup = get_cup(body)
+        with cup.lock:
+            fx = cup.advance()
+            return {"cup": cup.state_json(), "setup": cup_lobby(cup, fx).setup_json() if fx else None}
     if path == "/api/toss":
         lb = get_lobby(body)
         lb.check_sheet(body.get("xi", []), body.get("roles", {}), body.get("bowl_roles", {}))

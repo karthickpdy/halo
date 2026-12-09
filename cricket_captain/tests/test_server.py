@@ -97,6 +97,45 @@ class Api(unittest.TestCase):
         for c in r["calls"]:
             self.assertIn(c["verdict"], ("good", "costly", "close", "settled", "forced"))
 
+    def play_through(self, s):
+        gid = s["id"]
+        for _ in range(400):
+            if s["result"]:
+                return s
+            if s["call"]:
+                code, s = self.post("/api/pick", {"id": gid, "batter": s["call"]["options"][0]["name"]})
+            else:
+                code, s = self.post("/api/play", {"id": gid, "until": "call"})
+            self.assertEqual(code, 200, s)
+        self.fail("match did not finish")
+
+    def test_world_cup_through_the_api(self):
+        code, cup = self.post("/api/cup/new", {"seed": 21})
+        self.assertEqual(code, 200, cup)
+        self.assertEqual(len(cup["fixtures"]), 15)
+        played = 0
+        for _ in range(6):
+            code, r = self.post("/api/cup/next", {"cup": cup["cup"]})
+            self.assertEqual(code, 200, r)
+            cup = r["cup"]
+            if not r["setup"]:
+                break
+            setup = r["setup"]
+            self.assertEqual(setup["cup"]["id"], cup["cup"])
+            code, toss = self.post("/api/toss", {"lobby": setup["lobby"], "xi": setup["suggested_xi"], "call": "heads"})
+            self.assertEqual(code, 200, toss)
+            code, s = self.post("/api/start", {"lobby": setup["lobby"], "choice": "bat"})
+            self.assertEqual(code, 200, s)
+            s = self.play_through(s)
+            self.assertIsNotNone(s["cup"]["result"])          # recorded, super over included
+            code, cup = self.post("/api/cup/state", {"cup": cup["cup"]})
+            fx = next(f for f in cup["fixtures"] if f["id"] == s["cup"]["fixture"])
+            self.assertTrue(fx["result"])
+            played += 1
+        self.assertTrue(cup["finished"])
+        self.assertGreaterEqual(played, 3)
+        self.assertEqual(played, {"Super 8": 3, "Semi-final": 4, "Final": 5, "Champions": 5}[cup["stage_reached"]])
+
     def test_bad_orders_are_400(self):
         lb, s = self.start(seed=2)
         code, err = self.post("/api/orders", {"id": s["id"], "bowling_plan": {"5": "RG Sharma"}})

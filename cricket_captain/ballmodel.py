@@ -309,10 +309,11 @@ class BallModel:
                 return kind
         return "caught"
 
-    def card(self, name):
-        """Readable summary of a player for UIs and prompts."""
-        bat = self.bat.get(name)
-        bowl = self.bowl.get(name)
+    def card(self, name, assume_average=False):
+        """Readable summary of a player for UIs and prompts. With assume_average, a player with
+        no data gets the average player's figures (which is what the simulation uses for them)."""
+        bat = self.bat.get(name, ONES if assume_average else None)
+        bowl = self.bowl.get(name, ONES if assume_average else None)
         out = {"name": name, "balls_batted": self.balls_batted.get(name, 0),
                "balls_bowled": self.balls_bowled.get(name, 0)}
         mid = self.league[0][1]

@@ -15,28 +15,47 @@
     <h1>Captain's call</h1>
     <p id="subtitle">Pick the team, win the toss, run the match.</p>
   </div>
-  <button id="newBtn" class="ghost" hidden>New match</button>
+  <button id="newBtn" class="ghost" hidden>Home</button>
 </header>
 
 <main>
   <!-- 1. Home -->
   <section id="home" class="screen">
-    <div id="scenarioCard" class="scenario"></div>
-    <div class="home-row">
-      <fieldset>
-        <legend>Conditions</legend>
-        <div class="segmented">
-          <label><input type="radio" name="cond" value="real" checked><span>As on the day</span></label>
-          <label><input type="radio" name="cond" value="random"><span>Random pitch and dew</span></label>
-        </div>
-      </fieldset>
-      <details class="adv"><summary>Replay a match</summary>
-        <label>Seed <input id="seed" inputmode="numeric" placeholder="random"></label>
-        <p class="hint">The same seed gives the same toss, form and dice.</p>
-      </details>
+    <div class="modes">
+      <article class="mode featured">
+        <h2>T20 World Cup 2024</h2>
+        <p>Captain India from the Super 8 to the final: three group matches in the Caribbean, then the knockouts. Pick the XI for each ground, call the toss, run every match.</p>
+        <p class="hint">Australia, Afghanistan and Bangladesh in your group. South Africa, England, West Indies and the USA in the other.</p>
+        <button id="startCup" class="primary">Start the World Cup</button>
+      </article>
+      <article class="mode">
+        <div id="scenarioCard"></div>
+        <fieldset>
+          <legend>Conditions</legend>
+          <div class="segmented">
+            <label><input type="radio" name="cond" value="real" checked><span>As on the day</span></label>
+            <label><input type="radio" name="cond" value="random"><span>Random pitch and dew</span></label>
+          </div>
+        </fieldset>
+        <button id="toSheet" class="ghost">Play just the final</button>
+      </article>
     </div>
-    <button id="toSheet" class="primary">Pick your XI</button>
-    <p class="fineprint">Player ratings come from Cricsheet ball-by-ball data (ODC-By), using only matches before the final. Batting hands, bowling styles and the game's tactics are hand-set.</p>
+    <details class="adv"><summary>Replay with a seed</summary>
+      <label>Seed <input id="seed" inputmode="numeric" placeholder="random"></label>
+      <p class="hint">The same seed gives the same tosses, form and dice.</p>
+    </details>
+    <p class="fineprint">Player ratings come from Cricsheet ball-by-ball data (ODC-By), using only matches played before the Super 8. Cricsheet has no Afghanistan matches, so their players are rated from the IPL where they play there, and as average international players where they do not. Batting hands, bowling styles and the game's tactics are hand-set.</p>
+  </section>
+
+  <!-- 1b. World Cup hub -->
+  <section id="cup" class="screen" hidden>
+    <div id="cupNext" class="cup-next"></div>
+    <div class="cup-grid">
+      <div id="cupGroups" class="cup-groups"></div>
+      <div id="cupBracket" class="cup-bracket"></div>
+    </div>
+    <h3>Fixtures and results</h3>
+    <ol id="cupFixtures" class="cup-fixtures"></ol>
   </section>
 
   <!-- 2. Team sheet -->

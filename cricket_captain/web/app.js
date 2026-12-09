@@ -41,7 +41,7 @@ function toast(msg, error = false) {
   toast.timer = setTimeout(() => (t.hidden = true), error ? 5000 : 3500);
 }
 function show(id) {
-  for (const s of ["home", "sheet", "toss", "match"]) $(s).hidden = s !== id;
+  for (const s of ["home", "cup", "sheet", "toss", "match"]) $(s).hidden = s !== id;
   $("newBtn").hidden = id === "home";
   window.scrollTo(0, 0);
 }
@@ -68,23 +68,133 @@ async function initHome() {
   const list = await api("/api/scenarios");
   const sc = list[0];
   S.scenario = sc;
-  $("scenarioCard").innerHTML = `<h2>${esc(sc.title)}</h2><p>${esc(sc.subtitle)}</p>
-    <p class="hint">You captain India. The real final: ${esc(sc.real_result)}.</p>`;
+  $("scenarioCard").innerHTML = `<h2>Just the final</h2><p>${esc(sc.title)}, ${esc(sc.subtitle.replace("T20 World Cup final 2024, ", ""))}.</p>
+    <p class="hint">One match. The real final: ${esc(sc.real_result)}.</p>`;
+}
+
+// ---------- World Cup ----------
+
+const cupTeam = (short) => (S.cup && S.cup.teams[short]) || null;
+const teamName = (short) => (cupTeam(short) ? cupTeam(short).country : short);
+const chip = (short) => {
+  const t = cupTeam(short);
+  return t ? `<span class="chip-team" style="background:${t.color};color:${t.ink}">${esc(t.short)}</span>`
+    : `<span class="chip-team tbd" title="${esc(short)}">?</span>`;
+};
+const fmtDate = (d) => new Date(`${d}T12:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+const OUT_AT = { "Super 8": "India went out in the Super 8.", "Semi-final": "India lost in the semi-final.",
+  "Final": "India lost the final.", "Champions": "" };
+
+$("startCup").addEventListener("click", async () => {
+  $("startCup").disabled = true;
+  try {
+    S.cup = await api("/api/cup/new", { seed: $("seed").value.trim() });
+    S.lastXi = null;
+    renderCup();
+    show("cup");
+  } catch (e) { toast(e.message, true); } finally { $("startCup").disabled = false; }
+});
+
+async function backToCup() {
+  try {
+    S.cup = await api("/api/cup/state", { cup: S.cup.cup });
+    closeOverlay();
+    renderCup();
+    show("cup");
+  } catch (e) { toast(e.message, true); }
+}
+
+async function cupContinue(btn) {
+  btn.disabled = true;
+  try {
+    const r = await api("/api/cup/next", { cup: S.cup.cup });
+    S.cup = r.cup;
+    if (!r.setup) { renderCup(); return; }
+    openSheet(r.setup);
+  } catch (e) { toast(e.message, true); btn.disabled = false; }
+}
+
+function renderCup() {
+  const c = S.cup;
+  $("subtitle").textContent = `${c.title}: Super 8, semi-finals and final`;
+  const mine = c.fixtures.find((f) => !f.result && f.known && f.human);
+  let next;
+  if (c.finished) {
+    const won = c.champion === c.human;
+    next = `<div class="cup-banner ${won ? "won" : ""}">
+      <h2>${won ? "India are world champions" : `${esc(teamName(c.champion))} won the World Cup`}</h2>
+      <p>${won ? "You captained India through the Super 8, the semi-final and the final." : esc(OUT_AT[c.stage_reached])}</p>
+      <button class="primary" id="cupNew">Start a new World Cup</button></div>`;
+  } else if (!c.alive) {
+    next = `<div class="cup-banner"><h2>India are out</h2><p>${esc(OUT_AT[c.stage_reached])} The rest of the tournament is still to play.</p>
+      <button class="primary" id="cupGo">Play out the tournament</button></div>`;
+  } else if (mine) {
+    const before = c.fixtures.filter((f) => !f.result && c.fixtures.indexOf(f) < c.fixtures.indexOf(mine)).length;
+    const opp = mine.a === c.human ? mine.b : mine.a;
+    next = `<div class="next-card">
+      <p class="hint">Your next match: ${esc(mine.stage)}, ${fmtDate(mine.date)}</p>
+      <h2>${chip(c.human)} India v ${esc(teamName(opp))} ${chip(opp)}</h2>
+      <p>${esc(mine.venue)}. ${esc(mine.pitch[0].toUpperCase() + mine.pitch.slice(1))} pitch.</p>
+      ${before ? `<p class="hint">${before} other match${before > 1 ? "es are" : " is"} played first.</p>` : ""}
+      <button class="primary" id="cupGo">Pick your XI</button></div>`;
+  } else {
+    next = `<div class="cup-banner"><p>Waiting for the group to finish.</p><button class="primary" id="cupGo">Continue</button></div>`;
+  }
+  $("cupNext").innerHTML = next;
+  const go = $("cupGo");
+  if (go) go.addEventListener("click", () => cupContinue(go));
+  const nw = $("cupNew");
+  if (nw) nw.addEventListener("click", () => $("startCup").click());
+
+  $("cupGroups").innerHTML = Object.entries(c.groups).map(([g, rows]) => {
+    const done = c.fixtures.filter((f) => f.stage === g).every((f) => f.result);
+    return `<section class="group"><h3>${esc(g)}</h3><table>
+      <thead><tr><th>Team</th><th title="Played">P</th><th title="Won">W</th><th title="Lost">L</th><th title="Points">Pts</th><th title="Net run rate">NRR</th></tr></thead>
+      <tbody>${rows.map((r, k) => `<tr class="${r.team === c.human ? "you" : ""} ${done && k < 2 ? "through" : ""}">
+        <td>${chip(r.team)} ${esc(teamName(r.team))}</td><td>${r.p}</td><td>${r.w}</td><td>${r.l}</td><td><b>${r.pts}</b></td>
+        <td>${r.p ? (r.nrr > 0 ? "+" : "") + r.nrr.toFixed(2) : "-"}</td></tr>`).join("")}</tbody></table>
+      <p class="hint">${done ? "Top two go through to the semi-finals." : "Two points a win. Ties on points go to net run rate."}</p></section>`;
+  }).join("");
+
+  const ko = c.fixtures.filter((f) => !f.stage.startsWith("Group"));
+  $("cupBracket").innerHTML = `<h3>Knockouts</h3>` + ko.map((f) => {
+    const side = (t) => `<div class="ko-team ${f.result && f.result.winner === t ? "won" : ""} ${t === c.human ? "you" : ""}">
+      ${chip(t)} <span>${esc(f.known ? teamName(t) : t)}</span><b>${f.result ? esc(f.result.scores[t] || "") : ""}</b></div>`;
+    return `<div class="ko ${f.id === "final" ? "final" : ""}"><p class="hint">${esc(f.stage)}, ${fmtDate(f.date)}, ${esc(f.venue.split(", ").pop())}</p>
+      ${side(f.a)}${side(f.b)}${f.result && f.result.super_over ? `<p class="hint">${esc(f.result.text)}</p>` : ""}</div>`;
+  }).join("");
+
+  $("cupFixtures").innerHTML = c.fixtures.map((f) => `<li class="${f.human ? "you" : ""}">
+    <span class="when">${fmtDate(f.date)}</span>
+    <span class="what">${chip(f.a)} ${chip(f.b)} <b>${esc(f.known ? `${teamName(f.a)} v ${teamName(f.b)}` : `${f.a} v ${f.b}`)}</b>
+      <span class="hint">${esc(f.stage)}, ${esc(f.venue)}</span></span>
+    <span class="res">${f.result ? `${esc(f.result.text)}<span class="real">${Object.entries(f.result.scores).map(([t, sc]) => `${esc(t)} ${esc(sc)}`).join(", ")}</span>` : '<span class="hint">To play</span>'}
+      <span class="real">In 2024: ${esc(f.real)}</span></span></li>`).join("");
 }
 
 $("toSheet").addEventListener("click", async () => {
   $("toSheet").disabled = true;
   try {
     const cond = document.querySelector('input[name="cond"]:checked').value;
-    S.setup = await api("/api/lobby", { scenario: S.scenario.id, conditions: cond, seed: $("seed").value.trim() });
-    S.xi = [...S.setup.real_xi];
-    S.roles = {};
-    S.sel = null;
-    $("subtitle").textContent = `${S.setup.title}: ${S.setup.subtitle}`;
-    renderSheet();
-    show("sheet");
+    S.cup = null;
+    openSheet(await api("/api/lobby", { scenario: S.scenario.id, conditions: cond, seed: $("seed").value.trim() }));
   } catch (e) { toast(e.message, true); } finally { $("toSheet").disabled = false; }
 });
+
+function openSheet(setup) {
+  S.setup = setup;
+  const names = new Set(setup.you.players.map((p) => p.name));
+  // In the World Cup, start from the XI you picked last time; otherwise the real XI or a suggestion.
+  const last = S.lastXi && S.lastXi.every((n) => names.has(n)) ? S.lastXi : null;
+  S.xi = [...(last || (setup.real_xi.length ? setup.real_xi : setup.suggested_xi))];
+  S.roles = last ? { ...S.lastRoles } : {};
+  S.sel = null;
+  $("useReal").hidden = !setup.real_xi.length;
+  $("subtitle").textContent = `${setup.title}: ${setup.subtitle}`;
+  renderSheet();
+  show("sheet");
+  if (last) toast("Your XI from the last match. Check it suits this ground.");
+}
 
 // ---------- team sheet ----------
 
@@ -182,6 +292,7 @@ $("tossActions").addEventListener("click", async (e) => {
     $("tossActions").querySelectorAll("button").forEach((x) => (x.disabled = true));
     try {
       const t = await api("/api/toss", { lobby: S.setup.lobby, xi: S.xi, roles: S.roles, call: b.dataset.call });
+      S.lastXi = [...S.xi]; S.lastRoles = { ...S.roles };
       const coin = $("coin");
       coin.classList.remove("flip"); void coin.offsetWidth; coin.classList.add("flip");
       await sleep(matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 1100);
@@ -407,9 +518,13 @@ function renderControls() {
   const box = $("controlBox");
   const L = g.live;
   if (!L) {
-    box.innerHTML = g.result ? `<div class="now-card"><b class="nm">${esc(g.result)}</b><p><button class="primary" id="openReport">See your captain's report</button></p></div>` : "";
+    const text = (g.cup && g.cup.result) || g.result;
+    box.innerHTML = g.result ? `<div class="now-card"><b class="nm">${esc(text)}</b><p style="display:flex;gap:.6rem;flex-wrap:wrap">
+      ${g.cup ? '<button class="primary" id="ctlCup">Back to the World Cup</button>' : ""}
+      <button class="${g.cup ? "ghost" : "primary"}" id="openReport">See your captain's report</button></p></div>` : "";
     const r = $("openReport");
     if (r) r.addEventListener("click", showReport);
+    if ($("ctlCup")) $("ctlCup").addEventListener("click", backToCup);
     return;
   }
   const bow = L.bowler;
@@ -600,10 +715,21 @@ function inningsBreak() {
 function matchOver() {
   const g = S.game;
   const won = g.winner === g.human;
-  overlay(`<h2>${esc(g.result)}</h2>
-    <p>${won ? "You won the final." : g.winner === "tie" ? "A tie." : "Not this time."} The real final: ${esc(g.real_result)}.</p>
-    <div style="display:flex;gap:.6rem;flex-wrap:wrap"><button class="primary" id="goReport">See your captain's report</button>
-    <button class="ghost" id="closeOv">Look at the scorecard</button></div>`);
+  if (g.cup) {
+    const r = g.cup.result || g.result;
+    const youWon = r.includes(`${teamName(g.human)} won`) || (won && !r.startsWith("Match tied"));
+    overlay(`<h2>${esc(r)}</h2>
+      <p>${youWon ? `India win their ${esc(g.cup.stage.toLowerCase())} match.` : `India lose their ${esc(g.cup.stage.toLowerCase())} match.`} ${esc(g.real_result)}.</p>
+      <div style="display:flex;gap:.6rem;flex-wrap:wrap"><button class="primary" id="goCup">Back to the World Cup</button>
+      <button class="ghost" id="goReport">See your captain's report</button>
+      <button class="ghost" id="closeOv">Look at the scorecard</button></div>`);
+    $("goCup").addEventListener("click", backToCup);
+  } else {
+    overlay(`<h2>${esc(g.result)}</h2>
+      <p>${won ? "You won the final." : g.winner === "tie" ? "A tie." : "Not this time."} The real final: ${esc(g.real_result)}.</p>
+      <div style="display:flex;gap:.6rem;flex-wrap:wrap"><button class="primary" id="goReport">See your captain's report</button>
+      <button class="ghost" id="closeOv">Look at the scorecard</button></div>`);
+  }
   $("goReport").addEventListener("click", showReport);
   $("closeOv").addEventListener("click", closeOverlay);
 }
@@ -676,8 +802,11 @@ function renderReport(r) {
     <details class="allcalls"><summary>All ${r.n_calls} calls</summary>
       <table class="calltable"><tbody>${r.calls.map(callRow).join("")}</tbody></table></details>
     <p class="hint">Each option was replayed ${r.rank_rollouts} times from the moment of the decision, every option meeting the same luck ball for ball. Your choice, the best and the weakest alternative were then replayed ${r.confirm_rollouts} times more on fresh luck. A call counts as good or costly only when the gap is over ${Math.round(100 * r.min_effect)} points and twice its noise. Calls made with the win chance under ${Math.round(100 * r.settled)}% or over ${100 - Math.round(100 * r.settled)}% are not graded.</p>
-    <div style="display:flex;gap:.6rem;flex-wrap:wrap"><button class="primary" onclick="location.reload()">Play again</button><button class="ghost" id="closeRep">Close</button></div>`);
+    <div style="display:flex;gap:.6rem;flex-wrap:wrap">${S.game.cup
+      ? '<button class="primary" id="repCup">Back to the World Cup</button>'
+      : '<button class="primary" onclick="location.reload()">Play again</button>'}<button class="ghost" id="closeRep">Close</button></div>`);
   $("closeRep").addEventListener("click", closeOverlay);
+  if ($("repCup")) $("repCup").addEventListener("click", backToCup);
 }
 
 // ---------- keyboard ----------

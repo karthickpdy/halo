@@ -50,7 +50,9 @@ def player_json(model, p):
 # ---------- AI team selection ----------
 
 def bat_value(model, p):
-    c = model.card(p.name)
+    # A specialist batter with no data at all is simulated as an average player: rate them so.
+    unknown = model.balls_batted.get(p.name, 0) == 0 and p.role != "tail"
+    c = model.card(p.name, assume_average=unknown)
     if not c.get("bat_sr"):
         return -5.0
     return (c["bat_sr"] - 110) / 15 + (c["bat_balls_per_out"] - 15) / 8
@@ -190,9 +192,14 @@ def make_team(squad, xi, roles=None, bowl_roles=None):
 # ---------- lobby: team sheet and toss ----------
 
 class Lobby:
-    def __init__(self, scenario_id, conditions="real", seed=None):
+    """Team sheet and toss for one match. `scenario` is a scenario id or a Scenario (a World Cup
+    fixture passes its own, with the tournament's `model` and an `on_end(match)` callback)."""
+
+    def __init__(self, scenario, conditions="real", seed=None, model=None, on_end=None, cup=None):
         self.id = uuid.uuid4().hex[:10]
-        self.scenario = squads.SCENARIOS[scenario_id]
+        self.scenario = squads.SCENARIOS[scenario] if isinstance(scenario, str) else scenario
+        self.on_end = on_end
+        self.cup = cup
         self.seed = seed if seed is not None else random.randrange(1_000_000)
         rng = random.Random(f"lobby:{self.seed}")
         c = self.scenario.conditions
@@ -200,7 +207,7 @@ class Lobby:
             c = squads.Conditions(c.venue, rng.choice(list(squads.PITCHES)), rng.choice(["none", "none", "heavy"]),
                                   "Conditions drawn at random for this match")
         self.conditions = c
-        self.model = model_for(self.scenario)
+        self.model = model or model_for(self.scenario)
         self.ai_xi = ai_pick_xi(self.scenario.opponent, self.model, c.pitch)
         self.suggested_xi = ai_pick_xi(self.scenario.human, self.model, c.pitch)
         self.toss = None            # {"won": bool, "call": str, "coin": str, "ai_choice": str|None}
@@ -210,6 +217,7 @@ class Lobby:
         sc, m = self.scenario, self.model
         return {
             "lobby": self.id, "title": sc.title, "subtitle": sc.subtitle, "seed": self.seed,
+            "cup": {"id": self.cup[0].id, "fixture": self.cup[1]} if self.cup else None,
             "conditions": self.conditions.describe(), "real_result": sc.real_result,
             "you": {"country": sc.human.country, "short": sc.human.short, "color": sc.human.color,
                     "ink": sc.human.ink, "players": [player_json(m, p) for p in sc.human.players]},
@@ -279,6 +287,9 @@ class Game:
         self.winprob = []
         self.log = []               # human decisions with snapshots, for the report
         self.notices = []           # messages for the UI (e.g. planned bowler unavailable)
+        self.on_end = lobby.on_end
+        self.cup = lobby.cup
+        self.ended = False
         self.lock = threading.RLock()
         self.report = None
         self._claim = threading.Lock()
@@ -341,9 +352,13 @@ class Game:
                 return None
             m.step()
             bowled += 1
-        self.winprob.append({"innings": len(m.innings), "ball": m.inn.legal,
-                             "x": round(m.inn.legal / 6 + (m.innings[0].overs if len(m.innings) == 2 else 0), 3),
-                             "p": 1.0 if m.winner == self.human else (0.5 if m.winner == "tie" else 0.0)})
+        if not self.ended:
+            self.ended = True
+            if self.on_end:
+                self.on_end(m)          # e.g. the World Cup records the result (and any super over)
+            self.winprob.append({"innings": len(m.innings), "ball": m.inn.legal,
+                                 "x": round(m.inn.legal / 6 + (m.innings[0].overs if len(m.innings) == 2 else 0), 3),
+                                 "p": 1.0 if m.winner == self.human else (0.5 if m.winner == "tie" else 0.0)})
         return "end"
 
     def _log_decision(self, kind, **info):
