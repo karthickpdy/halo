@@ -175,8 +175,8 @@ def state_json(g, since=0, notices_since=0):
         "conditions": g.conditions.describe(), "real_result": g.scenario.real_result,
         "innings": [innings_json(g, i, i is inn and not m.result) for i in m.innings],
         "this_over": [{"outcome": e.outcome, "runs": e.runs, "text": e.text} for e in over_events],
-        "need": inn.need, "balls_left": inn.balls_left,
-        "rrr": rate(inn.need, inn.balls_left) if inn.need is not None and inn.balls_left else None,
+        "need": None if m.result else inn.need, "balls_left": inn.balls_left,
+        "rrr": rate(inn.need, inn.balls_left) if inn.need is not None and inn.balls_left and not m.result else None,
         "crr": rate(inn.runs, inn.legal),
         "events": [{"i": k, "innings": e.innings, "over": e.over, "ball": e.ball, "outcome": e.outcome,
                     "runs": e.runs, "score": e.score, "wickets": e.wickets, "text": e.text, "tags": list(e.tags)}

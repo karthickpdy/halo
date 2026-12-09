@@ -182,6 +182,21 @@ class Report(unittest.TestCase):
         self.assertAlmostEqual(mean, 0.25)
         self.assertAlmostEqual(se, 0.25)
 
+    def test_a_level_chosen_at_a_wicket_call_lasts_beyond_the_over(self):
+        lob = game.Lobby("wc24-final", seed=9)
+        lob.check_sheet(lob.scenario.real_xi["India"], {}, {})
+        toss = lob.do_toss("heads")
+        g = lob.start("bat") if toss["won"] else lob.start()
+        while g.play(until="call") != "call":
+            pass
+        batter = g.match.inn.yet_to_bat[-1]
+        g.pick_batter(batter, "hit_out")
+        self.assertEqual(g.orders.aggression[batter], "hit_out")
+        g.play(until="over")
+        g.play(balls=1)                       # the next over's batting decision has been made
+        if batter in (g.match.inn.striker, g.match.inn.non_striker):
+            self.assertEqual(g.match.inn.aggression[batter], "hit_out")
+
     def test_report_counts_every_call_once(self):
         g = human_bowling_game(seed=6)
         while (r := g.play(until="call")) != "end":

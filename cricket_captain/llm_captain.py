@@ -32,6 +32,7 @@ import urllib.request
 from collections import Counter
 
 from cricket_captain import mechanics as mx
+from cricket_captain.cricsheet import _ssl_context
 from cricket_captain import squads
 from cricket_captain.engine import Captain, DefaultCaptain
 
@@ -518,7 +519,7 @@ class ChatPolicy:
         for attempt in range(self.retries + 1):
             req = urllib.request.Request(f"{self.base_url}/chat/completions", json.dumps(body).encode(), headers)
             try:
-                with urllib.request.urlopen(req, timeout=self.timeout) as r:
+                with urllib.request.urlopen(req, timeout=self.timeout, context=_ssl_context()) as r:
                     data = json.loads(r.read())
                 break
             except urllib.error.HTTPError as e:

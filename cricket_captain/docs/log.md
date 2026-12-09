@@ -203,3 +203,39 @@ Checks:
   an option, and the prompt assumed a bowling style. Fixed.
 
 Not yet run: any real model. The gpt-oss-20b baseline needs Srini's approval for the spend.
+
+## 2026-12-09 A full World Cup played by hand through the API (as a model would)
+
+Srini asked for a full tournament played through the web API and browser, decision by
+decision, the way a model would. Cup seed 2024. India (my calls): beat Afghanistan by 5 runs
+(149/9 v 144/8), Bangladesh by 9 wickets (108 all out, chased in 11.1 overs), Australia by
+28 runs (195/4 v 167); lost the semi-final to South Africa by 117 runs (218/3 on a turning
+pitch, India 101). South Africa beat the USA in the final. The hub, tables, bracket, end
+screens and scorecards rendered correctly with no console errors.
+
+Fixed:
+- A level chosen at a wicket call reverted to auto at the next over (the call card always
+  sent the auto level, so the server could not tell a choice from a default). Now an
+  explicit choice stands as a standing order. Regression test added.
+- After a winning chase the state still reported "need -4 off 53".
+- End-of-match copy in the World Cup ("India lose their semi-final 2 match").
+- The chat policy failed TLS verification with python.org Python on macOS; it now uses the
+  same certificate fallback as the data download.
+
+Found, not yet fixed (realism and interface):
+1. The USA are far too strong: won Group 2 with 3 wins, beat England by 9 wickets, beat
+   Australia in a semi-final (cup share 6% in the 400-cup baseline). Thin records shrink
+   toward an average international player.
+2. The AI's team selection drops obvious players: India suggestion without Rohit and Pant;
+   Afghanistan without Naveen-ul-Haq and Farooqi (players with no data now outrank real
+   bowlers); Australia without Starc and Zampa; Bangladesh without Shanto.
+3. The captain's report compares a bowler with the plan and field you set against other
+   bowlers on their own plans, so a plan choice can read as a bowler choice (Bumrah's
+   death overs with stumps and a defensive field were "costly" against Kuldeep).
+   Hypothesis, not yet checked.
+4. Nothing compares plans and fields side by side (UI or prompt): projections show only the
+   current plan.
+5. Between overs, batting projections and wicket-call matchups are against the bowler who
+   has just finished and cannot bowl next (UI only; model prompts are correct).
+6. Two run-outs in one India innings and England twice bowled out under 65 in a few dozen
+   cups: worth a frequency check, not yet evidence of a bug.

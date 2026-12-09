@@ -95,6 +95,12 @@ $("startCup").addEventListener("click", async () => {
   } catch (e) { toast(e.message, true); } finally { $("startCup").disabled = false; }
 });
 
+function cupOutcome(stage, won) {
+  if (stage.startsWith("Group")) return won ? "Two points for India." : "No points for India from this one.";
+  if (stage === "Final") return won ? "India are world champions." : "India lose the final.";
+  return won ? "India are through to the final." : "India are out of the World Cup.";
+}
+
 async function backToCup() {
   try {
     S.cup = await api("/api/cup/state", { cup: S.cup.cup });
@@ -413,7 +419,7 @@ async function sendIn() {
   clearInterval(S.callTimer);
   const pick = S.callPick || c.options[0].name;
   const opt = c.options.find((o) => o.name === pick);
-  const level = S.callLevel || opt.preset || opt.auto_level;
+  const level = S.callLevel || opt.preset || null;     // null: the batter stays on auto
   try {
     const s = await serial(() => api("/api/pick", { id: S.game.id, batter: pick, aggression: level, since: S.events.length, notices_since: S.nNotices }));
     S.callPick = null; S.callLevel = null;
@@ -719,7 +725,7 @@ function matchOver() {
     const r = g.cup.result || g.result;
     const youWon = r.includes(`${teamName(g.human)} won`) || (won && !r.startsWith("Match tied"));
     overlay(`<h2>${esc(r)}</h2>
-      <p>${youWon ? `India win their ${esc(g.cup.stage.toLowerCase())} match.` : `India lose their ${esc(g.cup.stage.toLowerCase())} match.`} ${esc(g.real_result)}.</p>
+      <p>${esc(cupOutcome(g.cup.stage, youWon))} ${esc(g.real_result)}.</p>
       <div style="display:flex;gap:.6rem;flex-wrap:wrap"><button class="primary" id="goCup">Back to the World Cup</button>
       <button class="ghost" id="goReport">See your captain's report</button>
       <button class="ghost" id="closeOv">Look at the scorecard</button></div>`);

@@ -375,7 +375,10 @@ class Game:
         self._log_decision("new_batter")
         level = aggression or self.orders.aggression.get(batter) or self.captains[self.human].auto_aggression(m, batter)
         m.decide("new_batter", batter=batter, aggression=level)
-        self.orders.aggression.setdefault(batter, None)
+        if aggression:              # an explicit choice stands until changed; otherwise stay on auto
+            self.orders.aggression[batter] = aggression
+        else:
+            self.orders.aggression.setdefault(batter, None)
         self.log[-1]["level"] = level
         self.log[-1]["choice"] = batter
 
