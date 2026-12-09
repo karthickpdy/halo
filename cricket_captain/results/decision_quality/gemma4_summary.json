@@ -1,0 +1,61 @@
+{
+  "tag": "gemma4",
+  "decisions": 517,
+  "live_decisions": 438,
+  "matches": 12,
+  "regret_points": {
+    "mean": 0.42,
+    "se": 0.14,
+    "n": 438
+  },
+  "advantage_points": {
+    "mean": 0.1,
+    "se": 0.12,
+    "n": 438
+  },
+  "regret_per_match_points": 15.2,
+  "advantage_per_match_points": 3.6,
+  "costly_share": 0.048,
+  "same_as_rules_share": 0.135,
+  "by_kind": {
+    "bowling": {
+      "regret": {
+        "mean": 0.1,
+        "se": 0.19,
+        "n": 186
+      },
+      "advantage": {
+        "mean": 0.05,
+        "se": 0.19,
+        "n": 186
+      }
+    },
+    "batting": {
+      "regret": {
+        "mean": 0.34,
+        "se": 0.19,
+        "n": 183
+      },
+      "advantage": {
+        "mean": 0.07,
+        "se": 0.22,
+        "n": 183
+      }
+    },
+    "new_batter": {
+      "regret": {
+        "mean": 1.45,
+        "se": 0.5,
+        "n": 69
+      },
+      "advantage": {
+        "mean": 0.32,
+        "se": 0.18,
+        "n": 69
+      }
+    }
+  },
+  "rank_rollouts": 40,
+  "confirm_rollouts": 150,
+  "seconds": 256
+}

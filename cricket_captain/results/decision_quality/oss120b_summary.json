@@ -1,0 +1,61 @@
+{
+  "tag": "oss120b",
+  "decisions": 577,
+  "live_decisions": 445,
+  "matches": 14,
+  "regret_points": {
+    "mean": 0.17,
+    "se": 0.12,
+    "n": 445
+  },
+  "advantage_points": {
+    "mean": 0.03,
+    "se": 0.1,
+    "n": 445
+  },
+  "regret_per_match_points": 5.6,
+  "advantage_per_match_points": 1.0,
+  "costly_share": 0.034,
+  "same_as_rules_share": 0.333,
+  "by_kind": {
+    "bowling": {
+      "regret": {
+        "mean": 0.04,
+        "se": 0.14,
+        "n": 251
+      },
+      "advantage": {
+        "mean": 0.12,
+        "se": 0.13,
+        "n": 251
+      }
+    },
+    "batting": {
+      "regret": {
+        "mean": 0.07,
+        "se": 0.17,
+        "n": 146
+      },
+      "advantage": {
+        "mean": -0.06,
+        "se": 0.14,
+        "n": 146
+      }
+    },
+    "new_batter": {
+      "regret": {
+        "mean": 1.19,
+        "se": 0.57,
+        "n": 48
+      },
+      "advantage": {
+        "mean": -0.14,
+        "se": 0.38,
+        "n": 48
+      }
+    }
+  },
+  "rank_rollouts": 40,
+  "confirm_rollouts": 150,
+  "seconds": 257
+}

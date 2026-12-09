@@ -1,0 +1,61 @@
+{
+  "tag": "random",
+  "decisions": 440,
+  "live_decisions": 381,
+  "matches": 10,
+  "regret_points": {
+    "mean": 0.6,
+    "se": 0.16,
+    "n": 381
+  },
+  "advantage_points": {
+    "mean": -0.43,
+    "se": 0.17,
+    "n": 381
+  },
+  "regret_per_match_points": 22.8,
+  "advantage_per_match_points": -16.3,
+  "costly_share": 0.063,
+  "same_as_rules_share": 0.021,
+  "by_kind": {
+    "bowling": {
+      "regret": {
+        "mean": 0.19,
+        "se": 0.19,
+        "n": 198
+      },
+      "advantage": {
+        "mean": -0.28,
+        "se": 0.23,
+        "n": 198
+      }
+    },
+    "batting": {
+      "regret": {
+        "mean": 0.22,
+        "se": 0.25,
+        "n": 139
+      },
+      "advantage": {
+        "mean": -0.04,
+        "se": 0.25,
+        "n": 139
+      }
+    },
+    "new_batter": {
+      "regret": {
+        "mean": 3.67,
+        "se": 0.7,
+        "n": 44
+      },
+      "advantage": {
+        "mean": -2.36,
+        "se": 0.65,
+        "n": 44
+      }
+    }
+  },
+  "rank_rollouts": 40,
+  "confirm_rollouts": 150,
+  "seconds": 194
+}

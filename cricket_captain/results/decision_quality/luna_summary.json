@@ -1,0 +1,61 @@
+{
+  "tag": "luna",
+  "decisions": 570,
+  "live_decisions": 426,
+  "matches": 14,
+  "regret_points": {
+    "mean": 0.25,
+    "se": 0.12,
+    "n": 426
+  },
+  "advantage_points": {
+    "mean": 0.14,
+    "se": 0.11,
+    "n": 426
+  },
+  "regret_per_match_points": 7.6,
+  "advantage_per_match_points": 4.2,
+  "costly_share": 0.031,
+  "same_as_rules_share": 0.101,
+  "by_kind": {
+    "bowling": {
+      "regret": {
+        "mean": -0.05,
+        "se": 0.15,
+        "n": 225
+      },
+      "advantage": {
+        "mean": 0.28,
+        "se": 0.14,
+        "n": 225
+      }
+    },
+    "batting": {
+      "regret": {
+        "mean": 0.16,
+        "se": 0.17,
+        "n": 148
+      },
+      "advantage": {
+        "mean": -0.1,
+        "se": 0.18,
+        "n": 148
+      }
+    },
+    "new_batter": {
+      "regret": {
+        "mean": 1.78,
+        "se": 0.49,
+        "n": 53
+      },
+      "advantage": {
+        "mean": 0.21,
+        "se": 0.31,
+        "n": 53
+      }
+    }
+  },
+  "rank_rollouts": 40,
+  "confirm_rollouts": 150,
+  "seconds": 321
+}

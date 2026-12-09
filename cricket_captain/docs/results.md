@@ -98,12 +98,70 @@ replay exactly (3,243 decisions). Changing a single reply makes the replay diver
 (tested). The same replay gives the exact state at any decision, which is what the training
 reward needs.
 
+## Decision quality: the low-noise measure (done 2026-12-09)
+
+Match results over three cups are mostly luck. Decision quality removes most of it: every
+recorded in-match call (bowler, plan and field; batting aggression; next batter) is rebuilt by
+replay and compared, on the same luck, with alternatives: every legal bowler with the chosen
+plan and field and each plan and field for the chosen bowler; each level for each batter with
+the partner held; each waiting batter and each starting level. Candidates are ranked on 40
+synced rollouts each; then the actual call, the AI captain's call at that moment and the best
+candidate are re-measured on 150 fresh synced rollouts, so the best is not flattered by noise.
+The rest of each rollout is played by the AI captain for both sides: the value of a call is
+"this call, then sensible captaincy". An unusable reply is scored as the fallback that was
+actually played. Calls in settled positions (win chance under 2% or over 98% for every
+candidate) are left out. XI and toss decisions are not measured this way (under 2% of calls).
+
+All numbers are points of win chance (1 point = 1%), mean ± standard error over calls.
+"Given away" is against the best candidate found; "v AI captain" is the paired difference
+between the call made and the AI captain's call in the same position (positive = better than
+the rules). "Per match" sums the per-call differences over India's matches and is indicative.
+
+| Captain | Live decisions | Win chance given away per call | Per call v AI captain | Per match v AI captain | Bowling v AI | Batting v AI | New batter v AI | Same call as AI captain |
+|---|---|---|---|---|---|---|---|---|
+| AI captain (rules) | 498 | 0.31 ± 0.12 | +0.00 ± 0.00 | +0.0 | +0.00 ± 0.00 | +0.00 ± 0.00 | +0.00 ± 0.00 | 100% |
+| Random legal answers | 381 | 0.60 ± 0.16 | -0.43 ± 0.17 | -16.3 | -0.28 ± 0.23 | -0.04 ± 0.25 | -2.36 ± 0.65 | 2% |
+| gpt-oss-20b | 417 | 0.56 ± 0.14 | -0.24 ± 0.13 | -8.9 | -0.12 ± 0.17 | -0.32 ± 0.20 | -0.38 ± 0.43 | 29% |
+| gpt-oss-120b | 445 | 0.17 ± 0.12 | +0.03 ± 0.10 | +1.0 | +0.12 ± 0.13 | -0.06 ± 0.14 | -0.14 ± 0.38 | 33% |
+| Gemma 4 26B-A4B | 438 | 0.42 ± 0.14 | +0.10 ± 0.12 | +3.6 | +0.05 ± 0.19 | +0.07 ± 0.22 | +0.32 ± 0.18 | 14% |
+| Qwen3.5-9B | 395 | 0.65 ± 0.14 | -0.23 ± 0.14 | -9.1 | -0.29 ± 0.21 | -0.07 ± 0.22 | -0.44 ± 0.26 | 7% |
+| Inkling-2-Small | 492 | 0.26 ± 0.12 | +0.17 ± 0.10 | +6.4 | +0.11 ± 0.14 | +0.30 ± 0.17 | -0.02 ± 0.23 | 13% |
+| GPT-5.6 Luna (reference) | 426 | 0.25 ± 0.12 | +0.14 ± 0.11 | +4.2 | +0.28 ± 0.14 | -0.10 ± 0.18 | +0.21 ± 0.31 | 10% |
+
+### What this shows
+
+1. **The measure works.** Random answers give away 0.60 points a call and lose 0.43 a call
+   to the AI captain, about 16 points of win chance a match; picking a random next batter
+   alone costs 2.4 points a call.
+2. **gpt-oss-20b and Qwen3.5-9B start clearly below the hand-written rules**: about 0.24
+   points worse per call, roughly 9 points of win chance a match, half way from the rules to
+   random answers. gpt-oss-20b loses most on batting aggression (-0.32 a call) and on choosing
+   the next batter.
+3. **gpt-oss-120b, Gemma 4, Inkling-2-Small and GPT-5.6 Luna are level with the rules or a
+   little better** (+0.03 to +0.17 a call); none is clearly better on its own (each within
+   about two standard errors). Inkling is best on batting (+0.30 a call), Luna on bowling
+   (+0.28).
+4. **There is room above the rules.** Even the AI captain gives away 0.31 points a call
+   against the best one-step alternative (about 11 points a match): the target for training is
+   above the rules, not just up to them.
+5. **The models rarely agree with the rules** (7% to 33% of calls), so the ones that match
+   the rules on value do it with different calls, not by imitation.
+
+### What this means for training
+
+gpt-oss-20b has the clearest story: it starts measurably below the hand-written rules (about
+9 points of win chance a match), its errors are diagnosed (indiscriminate aggression, the
+next-batter choice, 6% invalid replies), and the same paired comparison gives a reliable
+reward. Success is measured on this table: moving from -0.24 a call to above zero, and towards
+the 0.31-point headroom the rules leave.
+
+Data: `results/decision_quality/<captain>_decisions.jsonl.gz` (every judged call: position,
+call made, AI captain's call, best candidate, values, paired differences and their standard
+errors) and `<captain>_summary.json`. Regenerate: `python3 -m cricket_captain.decision_quality`
+(about 30 minutes on 8 cores; no model calls).
+
 ## Planned next (not yet done)
 
-- Decision quality, the low-noise measure: replay each recorded decision with every
-  alternative on the same luck and measure the win chance given away per decision (the
-  captain's-report method). Hundreds of decisions per model give tight intervals where match
-  results cannot.
 - A larger results run (about 20 cups per model) for the headline cup-win and match-win rates.
 - Training (SFT on rollout-best decisions, then GRPO rewarded by the same paired comparison),
   then the same measurements on the trained model.
@@ -111,7 +169,8 @@ reward needs.
 ## Reproduce
 
 ```bash
-python3 -m cricket_captain.baseline_report                    # the tables above, from results/baseline
+python3 -m cricket_captain.baseline_report                    # the results table, from results/baseline
+python3 -m cricket_captain.decision_quality                   # the decision-quality table (about 30 min, 8 cores)
 python3 -m cricket_captain.llm_captain --replay <trace.jsonl> --cups 3 --seed 1000   # rebuild a run (gunzip first)
 python3 -m cricket_captain.llm_captain --policy chat --model openai/gpt-oss-20b --cups 3 --seed 1000 \
     --env-file .env --trace runs/oss20b.jsonl --confirm-spend   # a new run (paid API calls)

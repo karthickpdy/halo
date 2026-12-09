@@ -329,3 +329,13 @@ Gemma and Qwen set attacking fields in 86% of overs, about as indiscriminately a
 Record and replay: traces now carry cup seed, fixture and sequence; summaries carry every
 match of every cup. `ReplayPolicy` rebuilds a run from its replies and checks every prompt;
 all six sweep runs replay exactly (3,243 decisions); a changed reply is caught (test).
+
+## 2026-12-09 Decision quality of every captain (`decision_quality.py`)
+
+Every recorded in-match call rebuilt by replay and compared on the same luck with
+one-at-a-time alternatives (rank on 40 synced rollouts, re-measure actual, AI captain and best
+on 150 fresh ones; rest of the match played by the AI captain). Table and reading in
+`docs/results.md`. Per call, against the AI captain: gpt-oss-20b -0.24 ± 0.13 points, Qwen3.5-9B
+-0.23 ± 0.14, random -0.43 ± 0.17; gpt-oss-120b +0.03 ± 0.10, Gemma +0.10 ± 0.12, Inkling
++0.17 ± 0.10, Luna +0.14 ± 0.11. The AI captain itself gives away 0.31 ± 0.12 a call against
+the best candidate. 30 minutes on 8 cores, no API cost.

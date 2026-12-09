@@ -1,0 +1,61 @@
+{
+  "tag": "inkling2s",
+  "decisions": 555,
+  "live_decisions": 492,
+  "matches": 13,
+  "regret_points": {
+    "mean": 0.26,
+    "se": 0.12,
+    "n": 492
+  },
+  "advantage_points": {
+    "mean": 0.17,
+    "se": 0.1,
+    "n": 492
+  },
+  "regret_per_match_points": 9.8,
+  "advantage_per_match_points": 6.4,
+  "costly_share": 0.045,
+  "same_as_rules_share": 0.126,
+  "by_kind": {
+    "bowling": {
+      "regret": {
+        "mean": -0.05,
+        "se": 0.16,
+        "n": 222
+      },
+      "advantage": {
+        "mean": 0.11,
+        "se": 0.14,
+        "n": 222
+      }
+    },
+    "batting": {
+      "regret": {
+        "mean": 0.23,
+        "se": 0.17,
+        "n": 200
+      },
+      "advantage": {
+        "mean": 0.3,
+        "se": 0.17,
+        "n": 200
+      }
+    },
+    "new_batter": {
+      "regret": {
+        "mean": 1.31,
+        "se": 0.48,
+        "n": 70
+      },
+      "advantage": {
+        "mean": -0.02,
+        "se": 0.23,
+        "n": 70
+      }
+    }
+  },
+  "rank_rollouts": 40,
+  "confirm_rollouts": 150,
+  "seconds": 311
+}

@@ -1,0 +1,61 @@
+{
+  "tag": "qwen35_9b",
+  "decisions": 459,
+  "live_decisions": 395,
+  "matches": 10,
+  "regret_points": {
+    "mean": 0.65,
+    "se": 0.14,
+    "n": 395
+  },
+  "advantage_points": {
+    "mean": -0.23,
+    "se": 0.14,
+    "n": 395
+  },
+  "regret_per_match_points": 25.8,
+  "advantage_per_match_points": -9.1,
+  "costly_share": 0.053,
+  "same_as_rules_share": 0.066,
+  "by_kind": {
+    "bowling": {
+      "regret": {
+        "mean": 0.31,
+        "se": 0.18,
+        "n": 189
+      },
+      "advantage": {
+        "mean": -0.29,
+        "se": 0.21,
+        "n": 189
+      }
+    },
+    "batting": {
+      "regret": {
+        "mean": 0.48,
+        "se": 0.21,
+        "n": 144
+      },
+      "advantage": {
+        "mean": -0.07,
+        "se": 0.22,
+        "n": 144
+      }
+    },
+    "new_batter": {
+      "regret": {
+        "mean": 2.1,
+        "se": 0.45,
+        "n": 62
+      },
+      "advantage": {
+        "mean": -0.44,
+        "se": 0.26,
+        "n": 62
+      }
+    }
+  },
+  "rank_rollouts": 40,
+  "confirm_rollouts": 150,
+  "seconds": 227
+}
