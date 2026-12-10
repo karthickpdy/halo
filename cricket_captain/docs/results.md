@@ -223,6 +223,28 @@ departures lost 0.18): it did learn some of the search's better calls, and sampl
 Temperature 0 is the eval command's default from here on: less noise, and each model's own best
 call.
 
+### Offline GRPO, first attempt (done 2026-12-10): a negative result
+
+From the SFT model: 8 calls sampled per moment on 1,494 RL moments (seeds 3000-3059), each
+rewarded with the win chance it gains over the AI captain's call (600 synced playouts per call);
+Halo offline GRPO, LoRA on attention and experts, learning rate 2e-5, no KL, 534 steps (59 min on a
+B200). Eval, temperature 0, three seeds:
+
+| | Base | SFT | GRPO |
+|---|---|---|---|
+| Points per decision over the AI captain | -0.065 ± 0.053 | +0.026 ± 0.030 | +0.022 ± 0.048 |
+| Invalid replies | 5.8% | 0.0% | 9.0% |
+| Same call as the AI captain | 24% | 92% | 68% |
+| Departures per seed, mean gain | 638, -0.09 | 69, +0.31 | 272, +0.07 |
+
+GRPO - SFT: -0.004 ± 0.043. The run made the model depart from the rules more often, for little
+gain, and damaged its writing: corrupted player names ("Jas" for Jasprit Bumrah, "Suryak Kumar
+Yadav"), repetition loops and broken JSON. The sampled calls in a group share almost every token
+and differ mainly in player names, so pushing down a below-average call pushed down the tokens that
+spell that player's name; with no KL anchor and a high learning rate, the model unlearned some
+names. Next attempt: KL to the SFT model, a lower learning rate, attention-only LoRA, and
+checkpoints every 100 steps.
+
 ## Planned next (not yet done)
 
 - A larger results run (about 20 cups per model) for the headline cup-win and match-win rates.

@@ -443,3 +443,11 @@ the model at temperature 1. Table in docs/results.md.
 - `train/offline-grpo-gptoss-20b-lora.yaml` + `train/modal_rl_train.py`: Halo offline GRPO from the
   SFT checkpoint, LoRA on attention and experts (router frozen), quantile-normalised advantages,
   dapo loss, no KL, log-prob floor, degenerate groups dropped.
+
+## 2026-12-10 Offline GRPO, first attempt: no gain, format damage
+
+Full run: 1,067 of 1,419 training groups kept (degenerate dropped), 534 steps, 3,559 s on a B200,
+held-out policy loss 0.0119 -> 0.00057. Eval (temperature 0): +0.022 ± 0.048 points per decision,
+GRPO - SFT -0.004 ± 0.043; invalid replies 9.0% (SFT 0.0%), mostly corrupted names, repetition
+loops and broken JSON. Diagnosis in docs/results.md. Cost about $8-9 (longer than the 1.6 s/step
+smoke test suggested: steps averaged ~2.6 s, and eval passes took ~30 s each).
