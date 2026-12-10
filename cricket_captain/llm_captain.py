@@ -568,11 +568,12 @@ class ChatPolicy:
     The API key is read from the environment and never logged."""
 
     def __init__(self, model, base_url="https://openrouter.ai/api/v1", key_env="OPENROUTER_API_KEY",
-                 temperature=1.0, max_tokens=4000, reasoning_effort="low", timeout=180, retries=3):
+                 temperature=1.0, max_tokens=4000, reasoning_effort="low", timeout=180, retries=3, seed=None):
         self.name = f"chat:{model}"
         self.model, self.base_url, self.key_env = model, base_url.rstrip("/"), key_env
         self.temperature, self.max_tokens, self.effort = temperature, max_tokens, reasoning_effort
         self.timeout, self.retries = timeout, retries
+        self.seed = seed
         self.usage = Counter()
         self.last = None            # the latest call's id, provider and tokens (for the decision log)
         self.progress = None        # optional file: one line per call
@@ -581,10 +582,17 @@ class ChatPolicy:
         key = os.environ.get(self.key_env)
         body = {"model": self.model, "messages": messages, "temperature": self.temperature,
                 "max_tokens": self.max_tokens}
+        openrouter = "openrouter.ai" in self.base_url
         if self.effort == "off":
-            body["reasoning"] = {"enabled": False}      # thinking models answer directly
+            if openrouter:
+                body["reasoning"] = {"enabled": False}  # thinking models answer directly
         elif self.effort:
-            body["reasoning"] = {"effort": self.effort}
+            if openrouter:
+                body["reasoning"] = {"effort": self.effort}
+            else:
+                body["reasoning_effort"] = self.effort  # vLLM / SGLang serving gpt-oss
+        if self.seed is not None:
+            body["seed"] = self.seed
         headers = {"Content-Type": "application/json"}
         data = {}
         if key:
@@ -596,8 +604,9 @@ class ChatPolicy:
                     data = json.loads(r.read())
                 break
             except urllib.error.HTTPError as e:
-                if e.code == 400 and "reasoning" in body:
-                    body.pop("reasoning")       # a model without reasoning settings: ask again without
+                if e.code == 400 and ("reasoning" in body or "reasoning_effort" in body):
+                    body.pop("reasoning", None)  # a model without reasoning settings: ask again without
+                    body.pop("reasoning_effort", None)
                     self.effort = None
                     continue
                 if e.code in (429, 500, 502, 503, 504) and attempt < self.retries:
@@ -631,7 +640,7 @@ class ChatPolicy:
 
     def settings(self):
         return {"model": self.model, "endpoint": self.base_url, "temperature": self.temperature,
-                "max_tokens": self.max_tokens, "reasoning": self.effort or "default"}
+                "max_tokens": self.max_tokens, "reasoning": self.effort or "default", "seed": self.seed}
 
 
 # ---------- evaluation ----------

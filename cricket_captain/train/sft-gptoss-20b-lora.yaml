@@ -1,0 +1,45 @@
+# SFT of gpt-oss-20b as a T20 captain (LoRA, one GPU), adapted from Halo's
+# examples/sft/gptoss/gptoss-20b-multinode-ep.yaml (8 GPUs, expert parallel).
+# Data: cricket_captain/results/sft/{train,dev}.jsonl ({"prompt": [system, user, assistant]}, the assistant
+# turn being the JSON call), built by `python3 -m cricket_captain.sft_data`.
+# Launch on Modal (one B200): modal run cricket_captain/train/modal_sft.py   (see that file)
+model_name_or_path: openai/gpt-oss-20b
+model_init_kwargs:
+  output_router_logits: true
+  router_aux_loss_coef: 0.001          # the hub config ships 0.9, which would swamp the SFT loss (cookbook)
+# Halo reads the dataset's own train/test splits (a lone JSONL gets its first 100 rows held out as test).
+# The Modal job builds a save_to_disk dataset with train = train.jsonl and test = dev.jsonl (dev cups) and
+# points `dataset` at it. Do not use test_size: it splits at random and would mix cups between train and dev.
+dataset: cricket_captain/results/sft/train.jsonl
+conversation_field: prompt
+chat_template: jinja-templates/gpt-oss/gpt-oss-multiturn.jinja
+force_chat_template: true              # under the harmony template the completion marker matches nothing (cookbook)
+assistant_message_template: <|start|>assistant<|channel|>final<|message|>
+train_on_completions_only: true        # learn the JSON call, not the prompt
+reset_sinks: false                     # keep the pretrained attention sinks, so GRPO can start from this checkpoint
+# One GPU: no expert parallelism. LoRA on attention and (if the run accepts it at ep1) the expert MLPs.
+use_peft: true
+lora_r: 64                             # rank of each low-rank update (a multiple of 8 for expert adapters)
+lora_alpha: 128                        # scale alpha/r = 2
+lora_target_modules: [q_proj, k_proj, v_proj, o_proj, gate_up_proj, down_proj]   # a YAML list: a comma string names one module
+lora_modules_to_save: [router]         # tiny; the recipe's embed_tokens/lm_head copies (~1.2B params) are not needed:
+                                       # no new tokens, and fewer trained weights protect general ability
+merge_expert_lora_on_save: true
+packing: true
+max_length: 4096                       # prompts are about 500-1,300 tokens; replies under 100
+per_device_train_batch_size: 1
+per_device_eval_batch_size: 1
+gradient_accumulation_steps: 8         # one GPU: about 32k tokens per optimizer step with packing
+num_train_epochs: 2.0
+learning_rate: 1.0e-04
+lr_scheduler_type: cosine
+warmup_steps: 20
+seed: 1
+output_dir: checkpoints/cricket-captain-gptoss-20b-sft-lora
+save_steps: 500
+eval_strategy: steps                   # loss on the dev cups
+eval_steps: 200                        # each pass over the dev cups takes about 2 min
+save_total_limit: 2
+save_only_model: true
+logging_steps: 5
+report_to: none

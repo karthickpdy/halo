@@ -363,3 +363,26 @@ adding up in every match, rebuild from the decisions file, web archive written o
   captain continuing, separate dice so the match is unchanged; tested). The CLI measures it by
   default (`--win-chance 100`, about 30 s a cup). Added to all eight baseline runs by exact
   replay (98 India matches; deliveries asserted identical).
+
+## 2026-12-10 SFT set-up and Modal smoke tests (Srini approved Modal; full run awaits cost OK)
+
+- `sft_data.py`: training moments from 150 cups (seeds 2000-2149; dev = seed blocks 2000-2009 and
+  2100-2109, all three behaviour captains), labelled by staged search with synced rollouts; the
+  label is the best call when it beats the AI captain's by more than 1 point and 1.5 standard
+  errors, else the AI captain's call. Pilot (2 cups): about 3.3 CPU-seconds per labelled moment;
+  14% of in-match labels came from the search. Generation running.
+- `evaluate.py`: the eval command. Held-out moments (seeds 5000+, prompts that appear in training
+  excluded, no repeats), rebuilt exactly by replay; score = win chance gained over the AI
+  captain's call per decision (200 synced playouts each). Works against vLLM or OpenRouter
+  (`reasoning_effort` vs `reasoning`), with a request seed.
+- Training on one B200 (Modal), not the recipe's 8 GPUs: LoRA (r 64, alpha 128) on attention and
+  the expert MLPs, router trained; the recipe's embed_tokens/lm_head copies dropped (no new
+  tokens; protects general ability). `train/sft-gptoss-20b-lora.yaml`, `train/modal_sft.py`.
+- Smoke test 1 failed in under two minutes of GPU time: LoRA targets written as one comma string
+  (YAML needs a list). Also found: a lone JSONL gets its first 100 rows held out as test, so the
+  job now builds a train/test dataset with our dev cups as test.
+- Smoke test 2 (20 steps, throwaway data): Halo patched all 24 MoE layers to its grouped expert
+  layer at ep 1, expert LoRA trained, ~2 s per step at ~31k tokens (~15k tokens/s), loss 0.08 ->
+  0.03, eval loss 0.031. Saves merge the expert adapters, so each checkpoint is the full 42 GB model.
+- Modal prices (2026-12-10): B200 $0.002081/s (~$7.49/h), memory $0.00000222/GiB/s. Full run
+  estimate: ~30-35 min, about $5-7. Smoke tests: about $2.

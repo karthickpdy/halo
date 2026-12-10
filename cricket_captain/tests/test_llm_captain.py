@@ -129,13 +129,14 @@ class Chat(unittest.TestCase):
         threading.Thread(target=httpd.serve_forever, daemon=True).start()
         try:
             pol = L.ChatPolicy("openai/gpt-oss-20b", base_url=f"http://127.0.0.1:{httpd.server_port}/v1",
-                               key_env="CRICKET_TEST_NO_SUCH_KEY", reasoning_effort="low")
+                               key_env="CRICKET_TEST_NO_SUCH_KEY", reasoning_effort="low", seed=3)
             reply = pol([{"role": "user", "content": "toss?"}])
             self.assertEqual(L.extract_json(reply), {"choice": "bowl"})
             path, body, auth = FakeEndpoint.seen[-1]
             self.assertEqual(path, "/v1/chat/completions")
             self.assertEqual(body["model"], "openai/gpt-oss-20b")
-            self.assertEqual(body["reasoning"], {"effort": "low"})
+            self.assertEqual(body["reasoning_effort"], "low")        # vLLM's form; OpenRouter gets {"reasoning": ...}
+            self.assertEqual(body["seed"], 3)
             self.assertIsNone(auth)                              # no key in the environment, none sent
             self.assertEqual(pol.usage["prompt_tokens"], 100)
             self.assertEqual(pol.last["reasoning"], "Slow pitch, chase.")      # kept for the decision log
