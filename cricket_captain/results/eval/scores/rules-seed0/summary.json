@@ -1,0 +1,35 @@
+{
+  "model": "rules",
+  "endpoint": null,
+  "seed": 0,
+  "moments": 838,
+  "samples_per_option": 200,
+  "points_gained_per_decision": {
+    "mean": 0.0,
+    "se": 0.0,
+    "n": 838
+  },
+  "by_kind": {
+    "bowling": {
+      "mean": 0.0,
+      "se": 0.0,
+      "n": 370
+    },
+    "batting": {
+      "mean": 0.0,
+      "se": 0.0,
+      "n": 360
+    },
+    "new_batter": {
+      "mean": 0.0,
+      "se": 0.0,
+      "n": 108
+    }
+  },
+  "invalid_rate": 0.0,
+  "same_as_rules": 1.0,
+  "usage": null,
+  "seconds": 12,
+  "created_at": "2026-12-10T03:35:04+00:00",
+  "simulator_version": "40827f53b4e095dd"
+}

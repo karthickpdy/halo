@@ -62,6 +62,7 @@ def build(cups, rate, train_files, out):
         for line in open(f):
             msgs = json.loads(line)["prompt"]
             exclude.add(next(m["content"] for m in msgs if m["role"] == "user"))
+    n_excluded = len(exclude)
     moments = []
     for s in range(SEED0, SEED0 + cups):
         L.run_cups(MomentFinder(s, rate, moments, exclude), cups=1, seed=s)
@@ -70,7 +71,7 @@ def build(cups, rate, train_files, out):
         for m in moments:
             f.write(json.dumps(m) + "\n")
     meta = {"created_at": records.now(), "cups": cups, "seeds": [SEED0, SEED0 + cups - 1], "sample_rate": rate,
-            "moments": len(moments), "excluded_training_prompts": len(exclude),
+            "moments": len(moments), "training_prompts_excluded": n_excluded,
             "by_kind": {k: sum(m["kind"] == k for m in moments) for k in ("bowling", "batting", "new_batter")},
             "simulator_version": records.simulator_version(), "code": records.code_version()}
     json.dump(meta, open(out / "meta.json", "w"), indent=2)
@@ -118,14 +119,38 @@ class Scorer(S.Collector):
                 "api": rec.get("call")}
 
 
-def score_model(model, seed, moments_file):
+def _score_cup(args):
+    cup_seed, wanted, model, seed = args
+    rows = []
+    L.run_cups(Scorer(cup_seed, wanted, model, rows, seed), cups=1, seed=cup_seed)
+    return rows, dict(getattr(model, "usage", {}))
+
+
+def score_model(model, seed, moments_file, limit=None, workers=1):
+    """Score a model on the eval moments. workers > 1 scores cups in parallel (concurrent requests
+    to the model server and parallel playouts); results are identical either way."""
     moments = [json.loads(line) for line in open(moments_file)]
+    if limit:
+        moments = moments[:limit]
     by_cup = {}
     for m in moments:
         by_cup.setdefault(m["cup_seed"], {})[m["call"]] = m
-    rows = []
-    for cup_seed, wanted in sorted(by_cup.items()):
-        L.run_cups(Scorer(cup_seed, wanted, model, rows, seed), cups=1, seed=cup_seed)
+    jobs = [(cup_seed, wanted, model, seed) for cup_seed, wanted in sorted(by_cup.items())]
+    if workers > 1:
+        import multiprocessing as mp
+        from cricket_captain.tournament import cup_model
+        cup_model()                                  # fit once, before the workers fork
+        with mp.get_context("fork").Pool(workers) as pool:
+            parts = pool.map(_score_cup, jobs, chunksize=1)
+    else:
+        parts = [_score_cup(j) for j in jobs]
+    rows = [r for part, _ in parts for r in part]
+    if hasattr(model, "usage"):                      # add up the workers' API usage
+        from collections import Counter
+        total = Counter()
+        for _, u in parts:
+            total.update(u)
+        model.usage = total if workers > 1 else model.usage
     return rows
 
 
@@ -157,6 +182,8 @@ def main():
                     help="rules/random score the reference captains (no model)")
     ap.add_argument("--build", type=int, metavar="CUPS", help="build the eval set from this many held-out cups")
     ap.add_argument("--rate", type=float, default=0.12, help="with --build: share of in-match decisions sampled")
+    ap.add_argument("--workers", type=int, default=1, help="score this many cups in parallel")
+    ap.add_argument("--limit", type=int, help="score only the first N moments (a quick check)")
     a = ap.parse_args()
     if a.build:
         train = [pathlib.Path(S.OUT) / "train.jsonl", pathlib.Path(S.OUT) / "dev.jsonl"]
@@ -176,8 +203,9 @@ def main():
         model = L.ChatPolicy(a.model, a.base_url, a.key_env, reasoning_effort=a.effort or None, seed=a.seed)
         name = a.model.replace("/", "_")
     t0 = time.time()
-    rows = score_model(model, a.seed, a.moments)
+    rows = score_model(model, a.seed, a.moments, limit=a.limit, workers=a.workers)
     summary = {"model": a.model or name, "endpoint": a.base_url if a.policy == "chat" else None, "seed": a.seed,
+               "settings": model.settings() if hasattr(model, "settings") else None, "limit": a.limit,
                "moments": len(rows), "samples_per_option": SAMPLES, **summarize(rows),
                "usage": dict(getattr(model, "usage", {})) or None, "seconds": round(time.time() - t0),
                "created_at": records.now(), "simulator_version": records.simulator_version()}

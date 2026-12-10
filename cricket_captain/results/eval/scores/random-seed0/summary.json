@@ -1,0 +1,35 @@
+{
+  "model": "random",
+  "endpoint": null,
+  "seed": 0,
+  "moments": 838,
+  "samples_per_option": 200,
+  "points_gained_per_decision": {
+    "mean": -0.231,
+    "se": 0.091,
+    "n": 838
+  },
+  "by_kind": {
+    "bowling": {
+      "mean": -0.172,
+      "se": 0.136,
+      "n": 370
+    },
+    "batting": {
+      "mean": -0.219,
+      "se": 0.117,
+      "n": 360
+    },
+    "new_batter": {
+      "mean": -0.475,
+      "se": 0.359,
+      "n": 108
+    }
+  },
+  "invalid_rate": 0.0,
+  "same_as_rules": 0.0251,
+  "usage": null,
+  "seconds": 645,
+  "created_at": "2026-12-10T03:45:37+00:00",
+  "simulator_version": "40827f53b4e095dd"
+}

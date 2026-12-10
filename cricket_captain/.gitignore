@@ -2,3 +2,4 @@
 data/cricsheet/
 runs/
 __pycache__/
+results/sft/*.jsonl

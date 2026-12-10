@@ -169,11 +169,42 @@ call made, AI captain's call, best candidate, values, paired differences and the
 errors) and `<captain>_summary.json`. Regenerate: `python3 -m cricket_captain.decision_quality`
 (about 30 minutes on 8 cores; no model calls).
 
+## After SFT (done 2026-12-10)
+
+gpt-oss-20b fine-tuned with LoRA on 8,002 labelled moments (Halo SFT on one Modal B200, 15 minutes
+of training; dev loss 0.0554 -> 0.0495, no overfitting). Scored with the eval command on 838
+held-out moments (seeds 5000-5039, no prompt shared with training), three seeds, served by vLLM
+on Modal: the base model in its own mode (harmony template, low reasoning), the SFT model with its
+training template (direct answer). Points of win chance per decision over the AI captain's call
+at the same moment, mean of the three seeds per moment, ± standard error over moments:
+
+| | Base gpt-oss-20b | SFT gpt-oss-20b | SFT - base (paired, same dice) |
+|---|---|---|---|
+| All 838 moments | -0.086 ± 0.043 | -0.048 ± 0.039 | +0.038 ± 0.051 |
+| Bowling (370) | -0.091 ± 0.072 | -0.075 ± 0.048 | +0.015 ± 0.080 |
+| Batting (360) | -0.062 ± 0.059 | -0.029 ± 0.070 | +0.033 ± 0.078 |
+| New batter (108) | -0.150 ± 0.119 | -0.020 ± 0.104 | +0.130 ± 0.116 |
+| Invalid replies | 4.8% | 0.5% | |
+| Same call as the AI captain | 25% | 73% | |
+
+References on the same moments: AI captain +0.000, random legal answers -0.231 ± 0.091.
+
+Per seed (838 moments each): base -0.122, -0.092, -0.045; SFT +0.015, -0.106, -0.054.
+
+What SFT did: it fixed reliability (invalid replies 4.8% -> 0.5%) and moved the model to the rules
+captain's style (73% of calls the same). Its win-chance gain over the base model, +0.04 points a
+decision, is within the noise and is not claimed. When the SFT model departs from the AI captain
+(27% of its calls) the departures cost 0.18 ± 0.12 points on average: it has not learned the 17% of
+labels where the search found better calls. Sampling at temperature 1 may add to this.
+
+Data: `results/eval/moments.jsonl` (the eval set), `results/eval/scores/` (every scored moment for
+both models and seeds, and the references).
+
 ## Planned next (not yet done)
 
 - A larger results run (about 20 cups per model) for the headline cup-win and match-win rates.
-- Training (SFT on rollout-best decisions, then GRPO rewarded by the same paired comparison),
-  then the same measurements on the trained model.
+- Training beyond SFT: GRPO rewarded by the same paired comparison, so the model learns which of
+  its own departures from the rules pay; the same measurements after it.
 
 ## Reproduce
 

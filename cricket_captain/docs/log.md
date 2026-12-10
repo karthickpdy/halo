@@ -386,3 +386,42 @@ adding up in every match, rebuild from the decisions file, web archive written o
   0.03, eval loss 0.031. Saves merge the expert adapters, so each checkpoint is the full 42 GB model.
 - Modal prices (2026-12-10): B200 $0.002081/s (~$7.49/h), memory $0.00000222/GiB/s. Full run
   estimate: ~30-35 min, about $5-7. Smoke tests: about $2.
+
+## 2026-12-10 SFT data, eval set and the SFT run
+
+Data (`sft_data.py`, 150 cups, seeds 2000-2149, 3 h 15 min on 8 cores): 10,263 labelled
+moments; 17.5% of in-match labels are search improvements over the AI captain's call (bowling
+727, batting 611, new batter 297). Deduplicated to one example per unique prompt (896 train
+repeats; 11 prompts had conflicting labels, settled by majority, tie to the AI captain's call),
+dev prompts seen in train removed (40): train 8,002, dev 1,205; XI and toss collapse to 18 each.
+About 5.7M training tokens (median example ~560 tokens). The generator gave no progress output
+and ran 2.5x the pilot estimate (the pilot's cups were all AI-captain cups); fix next time:
+write results per cup and report progress.
+
+Eval set (`evaluate.py --build 40`): 838 held-out moments (seeds 5000-5039; bowling 370, batting
+360, new batter 108), none of whose prompts is among the 9,207 training/dev prompts. Reference
+scores (points of win chance per decision over the AI captain, 200 synced playouts): AI captain
++0.000 (sanity), random answers -0.231 ± 0.091.
+
+SFT run (Modal, one B200, Halo 1.3.0 image, `train/modal_sft.py`): LoRA r 64 on attention and
+expert MLPs, router trained, 2 epochs, 414 steps, 893 s of training, ~1.8 s per step. Train loss
+0.227 at the first log, ~0.09 by step 20 (format), ~0.045 by the end; dev loss 0.0554 (step 200)
+-> 0.0495 (step 400) -> 0.0495 (end): no overfitting. Saved merged as checkpoint-414 (42 GB) on
+the Modal Volume. A one-off Modal client heartbeat timeout during training was retried and did
+not interrupt the run. Cost about $3-4.
+
+Eval serving (`train/modal_eval.py`): Halo's vLLM image on one H100, model served privately in the
+container, the eval run against localhost. Two start-up fixes: Modal could not find Python in the
+image (it ships python3 only; link added), and the gpt-oss reasoning parser is the cookbook's
+plugin (/opt/gpt_oss_reasoning_parser.py), not a vLLM built-in. The base model is served in its
+own mode (harmony template, low reasoning); the SFT model with its saved training template
+(direct answer).
+
+## 2026-12-10 Evaluation: base v SFT
+
+Full eval on Modal (two H100s in parallel, ~20 minutes each, about $4): base -0.086 ± 0.043, SFT
+-0.048 ± 0.039 points per decision over the AI captain (mean of 3 seeds per moment); paired SFT -
+base +0.038 ± 0.051 (not significant). Invalid replies 4.8% -> 0.5%. Same call as the AI captain
+25% -> 73%. SFT departures from the AI captain cost 0.18 ± 0.12 on average: the minority of search
+labels was not learned. Seeds vary more than their standard errors because each seed resamples
+the model at temperature 1. Table in docs/results.md.

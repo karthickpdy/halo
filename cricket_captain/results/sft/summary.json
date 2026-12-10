@@ -1,0 +1,54 @@
+{
+  "created_at": "2026-12-10T02:26:42+00:00",
+  "cups": 150,
+  "seeds": [
+    2000,
+    2149
+  ],
+  "dev_rule": "cups whose seed // 10 is divisible by 10 (seeds 2000-2009, 2100-2109, ...)",
+  "examples": {
+    "train": 8898,
+    "dev": 1365
+  },
+  "sample_rate": 0.35,
+  "rank_rollouts": 40,
+  "confirm_rollouts": 200,
+  "label_rule": "best candidate if gain over the AI captain's call > max(0.01, 1.5 SE), else the AI captain's call",
+  "code": {
+    "commit": "b66f7f0bfe58b259374d27b105016d3eb9252595",
+    "dirty": true
+  },
+  "simulator_version": "40827f53b4e095dd",
+  "seconds": 11674,
+  "by_kind_and_source": {
+    "xi:real_xi": 606,
+    "toss:rules": 322,
+    "batting:rules": 3353,
+    "new_batter:rules": 1039,
+    "batting:search": 611,
+    "bowling:rules": 3308,
+    "bowling:search": 727,
+    "new_batter:search": 297
+  },
+  "dedup": {
+    "rule": "one example per unique user prompt; label = most common among duplicates (tie: the AI captain's call); dev prompts that appear in train removed",
+    "train_removed_duplicates": 896,
+    "train_prompts_with_conflicting_labels": 11,
+    "dev_removed_duplicates": 120,
+    "dev_removed_overlap_with_train": 40
+  },
+  "examples_after_dedup": {
+    "train": 8002,
+    "dev": 1205
+  },
+  "by_kind_and_source_after_dedup": {
+    "xi:real_xi": 18,
+    "bowling:rules": 3251,
+    "bowling:search": 707,
+    "new_batter:rules": 1039,
+    "batting:search": 593,
+    "batting:rules": 3284,
+    "new_batter:search": 297,
+    "toss:rules": 18
+  }
+}
