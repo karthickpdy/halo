@@ -174,6 +174,8 @@ def main():
     ap.add_argument("--key-env", default="OPENROUTER_API_KEY", help="environment variable holding the API key, if any")
     ap.add_argument("--env-file", help="read KEY=VALUE lines (e.g. the API key) from this file")
     ap.add_argument("--effort", default="low", help="reasoning effort ('' to omit, 'off' to turn thinking off)")
+    ap.add_argument("--temperature", type=float, default=0.0,
+                    help="sampling temperature; 0 (default) gives each model's most likely call, the lowest-noise score")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--moments", default=str(EVAL / "moments.jsonl"))
     ap.add_argument("--out", help="write the per-moment scores and summary here (default: runs/eval-<model>-<seed>)")
@@ -200,7 +202,8 @@ def main():
             raise SystemExit("this endpoint is paid: re-run with --confirm-spend")
         if a.env_file:
             L.load_env_file(a.env_file)
-        model = L.ChatPolicy(a.model, a.base_url, a.key_env, reasoning_effort=a.effort or None, seed=a.seed)
+        model = L.ChatPolicy(a.model, a.base_url, a.key_env, reasoning_effort=a.effort or None, seed=a.seed,
+                             temperature=a.temperature)
         name = a.model.replace("/", "_")
     t0 = time.time()
     rows = score_model(model, a.seed, a.moments, limit=a.limit, workers=a.workers)

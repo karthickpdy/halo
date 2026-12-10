@@ -425,3 +425,21 @@ base +0.038 ± 0.051 (not significant). Invalid replies 4.8% -> 0.5%. Same call 
 25% -> 73%. SFT departures from the AI captain cost 0.18 ± 0.12 on average: the minority of search
 labels was not learned. Seeds vary more than their standard errors because each seed resamples
 the model at temperature 1. Table in docs/results.md.
+
+## 2026-12-10 Temperature 0 eval, RL data, offline GRPO set-up
+
+- Temperature 0 eval (Modal, 3 seeds): base -0.065 ± 0.053, SFT +0.026 ± 0.030; paired SFT - base
+  +0.091 ± 0.048; invalid 5.8% -> 0.0%; SFT departures from the AI captain +0.31 ± 0.23 (69 per
+  seed). The eval command now defaults to temperature 0.
+- Halo's Modal guide has no recipe for environment/online GRPO (the rollout server needs its own
+  container beside the trainer), so RL is offline GRPO: sample, score, train.
+- RL moments (`rl_data.py`): 1,494 from seeds 3000-3059 (apart from SFT 2000s and eval 5000s;
+  eval prompts excluded). `train/modal_rl_data.py`: vLLM samples 8 replies per moment from the SFT
+  model at temperature 1 on an H100 (39 s for all), then a CPU-only container (32 cores, 5 min)
+  scores every reply: win chance gained over the AI captain's call, 600 synced playouts per
+  distinct call, common dice within a moment; unusable replies -20 points. Result: 11,952 replies,
+  82 invalid, 2.62 distinct calls per moment, 291 moments (19%) with one distinct call. A 40-moment
+  check at 200 playouts showed reward noise of about ±2 points per pair, hence 600.
+- `train/offline-grpo-gptoss-20b-lora.yaml` + `train/modal_rl_train.py`: Halo offline GRPO from the
+  SFT checkpoint, LoRA on attention and experts (router frozen), quantile-normalised advantages,
+  dapo loss, no KL, log-prob floor, degenerate groups dropped.

@@ -1,0 +1,49 @@
+# Offline GRPO of the SFT captain (LoRA, one B200), adapted from Halo's
+# examples/grpo/offline/gptoss/offline-grpo-gptoss-20b-gsm8k.yaml (full fine-tune, EP 8).
+# Data: rows {"prompt", "completions", "rewards"} from train/modal_rl_data.py: 8 sampled calls per RL moment,
+# each rewarded with the win chance it gains over the AI captain's call (points; unusable replies -20).
+# Launch on Modal: modal run cricket_captain/train/modal_rl_train.py   (see that file)
+model_name_or_path: /mnt/halo/checkpoints/cricket-captain-gptoss-20b-sft-lora/checkpoint-414
+attn_implementation: flash_attention_4   # Blackwell; carries the live sinks
+reset_sinks: false                       # as in SFT: keep the pretrained sinks live and frozen
+model_init_kwargs:
+  output_router_logits: true
+moe_balancing: none                      # an aux loss never enters a policy-gradient loss (recipe)
+chat_template: jinja-templates/gpt-oss/gpt-oss-multiturn.jinja   # the template the SFT model learned
+force_chat_template: true
+dataset: rl/groups.jsonl                 # set by the Modal job
+test_size: 0.05
+# --- Offline GRPO ---
+advantage_method: quantile_norm          # ranks within a group: robust to the reward's scale and outliers
+loss_type: dapo
+kl_beta: 0.0
+initial_min_log_prob: -0.5               # floor on pushing down bad replies, ramped (recipe)
+drop_degenerate_groups: true             # a moment whose 8 replies all made the same call carries no signal
+max_prompt_length: 2048                  # prompts reach ~1,400 tokens
+max_completion_length: 128               # a call is a short JSON object
+# --- LoRA (router frozen, as in Halo's RL recipes) ---
+use_peft: true
+lora_r: 64
+lora_alpha: 128
+lora_target_modules: [q_proj, k_proj, v_proj, o_proj, gate_up_proj, down_proj]
+merge_expert_lora_on_save: true
+# --- Training ---
+per_device_train_batch_size: 1
+per_device_eval_batch_size: 1
+gradient_accumulation_steps: 16
+num_train_epochs: 1.0
+learning_rate: 2.0e-05
+weight_decay: 0.01
+lr_scheduler_type: cosine
+warmup_steps: 10
+seed: 1
+output_dir: checkpoints/cricket-captain-gptoss-20b-grpo-lora
+save_steps: 1000
+eval_strategy: steps
+eval_steps: 50
+save_total_limit: 1
+save_only_model: true
+logging_steps: 5
+report_to: none
+remove_unused_columns: false
+dataloader_drop_last: true

@@ -200,6 +200,29 @@ labels where the search found better calls. Sampling at temperature 1 may add to
 Data: `results/eval/moments.jsonl` (the eval set), `results/eval/scores/` (every scored moment for
 both models and seeds, and the references).
 
+### Deterministic replies (temperature 0)
+
+The eval above samples at temperature 1, so each seed also resamples the model's choices. With
+temperature 0 (each model's most likely call; seeds then differ only in the playout dice):
+
+| | Base gpt-oss-20b | SFT gpt-oss-20b | SFT - base (paired, same dice) |
+|---|---|---|---|
+| All 838 moments | -0.065 ± 0.053 | +0.026 ± 0.030 | +0.091 ± 0.048 |
+| Bowling (370) | -0.058 ± 0.080 | +0.013 ± 0.019 | +0.071 ± 0.082 |
+| Batting (360) | -0.016 ± 0.083 | +0.055 ± 0.065 | +0.071 ± 0.060 |
+| New batter (108) | -0.255 ± 0.126 | -0.025 ± 0.050 | +0.229 ± 0.136 |
+| Invalid replies | 5.8% | 0.0% | |
+| Same call as the AI captain | 24% | 92% | |
+
+Per seed: base -0.054, -0.048, -0.094; SFT +0.033, -0.007, +0.051.
+
+Deterministic SFT is level with or slightly above the rules captain, and +0.09 points a decision
+above the base model (about 1.9 standard errors: suggestive, not yet firm). Its 69 departures
+from the AI captain per seed now gain +0.31 ± 0.23 points on average (at temperature 1 its
+departures lost 0.18): it did learn some of the search's better calls, and sampling hid them.
+Temperature 0 is the eval command's default from here on: less noise, and each model's own best
+call.
+
 ## Planned next (not yet done)
 
 - A larger results run (about 20 cups per model) for the headline cup-win and match-win rates.

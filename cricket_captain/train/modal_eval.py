@@ -7,7 +7,7 @@ container's CPUs. Follows Halo's human-docs/modal.md ("Serving with vLLM").
     # the SFT checkpoint on the Volume, in its trained mode (its saved template: direct answer)
     modal run cricket_captain/train/modal_eval.py \
         --model /mnt/halo/checkpoints/cricket-captain-gptoss-20b-sft-lora/checkpoint-414 --name gpt-oss-20b-sft
-    # --seeds 0,1,2 (default) and --limit N for a quick check
+    # --seeds 0,1,2 (default), --limit N for a quick check, --temperature 0 for deterministic replies
 
 Results: Volume "halo-runs" under eval/<name>-seed<s>/ (summary.json, scores.jsonl.gz), and printed.
 Spends Modal credits: launch only when approved.
@@ -36,7 +36,8 @@ volume = modal.Volume.from_name("halo-runs", create_if_missing=True, version=2)
 
 
 @app.function(image=image, gpu="H100", cpu=16, memory=65536, volumes={"/mnt/halo": volume}, timeout=3 * 3600)
-def evaluate(model: str, name: str, seeds: list, reasoning: bool, limit: int, workers: int) -> list:
+def evaluate(model: str, name: str, seeds: list, reasoning: bool, limit: int, workers: int,
+             temperature: float = 1.0) -> list:
     import os
     import subprocess
     import time
@@ -74,7 +75,7 @@ def evaluate(model: str, name: str, seeds: list, reasoning: bool, limit: int, wo
         dest = f"/mnt/halo/eval/{name}-seed{seed}"
         args = ["python3", "-m", "cricket_captain.evaluate", "--base-url", "http://localhost:8000/v1",
                 "--model", name, "--seed", str(seed), "--workers", str(workers), "--out", dest,
-                "--effort", "low" if reasoning else ""]
+                "--effort", "low" if reasoning else "", "--temperature", str(temperature)]
         if limit:
             args += ["--limit", str(limit)]
         rc = subprocess.run(args, cwd="/opt/cricket", env=env).returncode
@@ -90,8 +91,9 @@ def evaluate(model: str, name: str, seeds: list, reasoning: bool, limit: int, wo
 
 
 @app.local_entrypoint()
-def main(model: str, name: str, seeds: str = "0,1,2", reasoning: bool = False, limit: int = 0, workers: int = 12):
-    results = evaluate.remote(model, name, [int(x) for x in seeds.split(",")], reasoning, limit, workers)
+def main(model: str, name: str, seeds: str = "0,1,2", reasoning: bool = False, limit: int = 0, workers: int = 12,
+         temperature: float = 1.0):
+    results = evaluate.remote(model, name, [int(x) for x in seeds.split(",")], reasoning, limit, workers, temperature)
     for s in results:
         p = s["points_gained_per_decision"]
         print(f"{name} seed {s['seed']}: {p['mean']:+.3f} +- {p['se']:.3f} points per decision over the AI captain "
