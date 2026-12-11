@@ -144,6 +144,7 @@ class Innings:
         self.bowler = None
         self.last_bowler = None
         self.plan = "mix"
+        self.last_plan = None
         self.field = "balanced"
         self.free_hit = False
         self.since_legal = 0        # wides and no-balls since the last legal ball (keys synced dice)
@@ -320,23 +321,33 @@ class Match:
         """visible=True leaves out the hidden form on the day: what a captain can know."""
         inn = self.inn
         card = inn.cards.get(batter)
+        role = inn.batting.roles.get(batter)
         position = card.position if card else len(inn.cards) + 1
+        if batter not in self.model.usual_pos and role == "tail":
+            position = 10
         balls = card.balls if card else 0
         aggression = aggression or inn.aggression.get(batter, "balanced")
         plan, field = plan or inn.plan, field or inn.field
         phase = inn.phase
-        key = (batter, bowler, inn.number, phase, position, min(balls, 20) // 5 if balls < 20 else 4,
-               aggression, plan, field, free_hit, visible)
+        bowl_style = inn.bowling.style(bowler)
+        bowl_is_spin = (bowl_style in SPIN) if bowl_style else None
+        repeat_plan = (plan != "mix" and inn.last_plan == plan)
+        b_state = (0 if balls < 5 else 1 if balls < 6 else 2 if balls < 10 else
+                   3 if balls < 12 else 4 if balls < 15 else 5 if balls < 20 else 6)
+        key = (batter, bowler, inn.number, phase, position, role, b_state,
+               aggression, plan, field, repeat_plan, free_hit, visible)
         p = self._probs.get(key)
         if p is None:
-            base = self.model.base_probs(batter, bowler, inn.number - 1, phase, position, balls)
+            base = self.model.base_probs(batter, bowler, inn.number - 1, phase, position, balls,
+                                         bowl_is_spin=bowl_is_spin)
             knobs = mx.modifiers(
                 aggression=aggression, plan=plan, field=field,
-                bowl_style=inn.bowling.style(bowler), bat_hand=inn.batting.hand(batter),
+                bowl_style=bowl_style, bat_hand=inn.batting.hand(batter),
                 pitch=self.pitch, phase=phase, innings=inn.number - 1, dew=self.dew,
                 bat_form=None if visible else self.form.get(batter, (None, None))[0],
                 bowl_form=None if visible else self.form.get(bowler, (None, None))[1],
-                baseline_pitch=self.baseline_pitch)
+                baseline_pitch=self.baseline_pitch,
+                balls_faced=balls, batter_role=role, repeat_plan=repeat_plan)
             if free_hit:
                 knobs.append((1, 1, 1, 1, 1, 1, self.model.run_out_share(), 1))
             p = mx.combine(base, knobs)
@@ -506,6 +517,7 @@ class Match:
                                   "total_wickets": inn.wickets})
             inn.striker, inn.non_striker = inn.non_striker, inn.striker
             inn.last_bowler, inn.bowler = inn.bowler, None
+            inn.last_plan = inn.plan
         return self._check_end(inn)
 
     def _bat_runs(self, inn, card, r):

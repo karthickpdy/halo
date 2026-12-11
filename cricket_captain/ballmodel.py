@@ -47,6 +47,8 @@ SETTLE_EDGES = (5, 10, 20)        # balls faced before this ball: 0-4, 5-9, 10-1
 POS_BUCKETS = (3, 5, 7)           # batting position 1-3, 4-5, 6-7, 8-11
 BAT_PRIOR = 200                   # pseudo-balls of shrinkage
 BOWL_PRIOR = 300
+BOWL_PHASE_PRIOR = 180            # phase-specific bowler residual shrinkage
+BAT_STYLE_PRIOR = 150             # batter vs pace/spin residual shrinkage
 GROUP_PRIOR = 2000                 # pseudo-balls shrinking a national side's level toward the pool
 WINDOW_YEARS = 4
 MIN_SEASON_MATCHES = 30           # fewer current-season matches: blend in the previous season
@@ -168,10 +170,24 @@ def _mul(*vs):
 ONES = (1.0,) * K
 
 
+def _known_bowler_spin():
+    """Bowler -> True (spin) / False (pace) for players with known styles in squads.py."""
+    try:
+        from cricket_captain import squads
+    except ImportError:
+        return {}
+    out = {}
+    for sq in squads.SQUADS_2024.values():
+        for p in sq.players:
+            if p.bowl:
+                out[p.name] = p.spinner
+    return out
+
+
 class BallModel:
     """Player cards and outcome probabilities from matches before `before`."""
 
-    def __init__(self, matches, before=None, years=WINDOW_YEARS, env_matches=None):
+    def __init__(self, matches, before=None, years=WINDOW_YEARS, env_matches=None, bowler_spin=None):
         """env_matches: the matches whose scoring level the simulation plays at
         (e.g. the tournament so far). Default: the latest season of the latest
         competition in the window."""
@@ -256,6 +272,22 @@ class BallModel:
         self.side_bat = side_level(base_bat2, bat_who)
         self.bat = _fit_factor(obs, bat_who, base_bat2, BAT_PRIOR, toward(self.side_bat))
 
+        # Phase-specific bowler residuals (powerplay / middle / death) shrunk toward 1.
+        def base_bowl_phase(o):
+            return _normalize(_mul(base_bowl(o), self.bowl[o.bowler]))
+
+        self.bowl_phase = _fit_factor(obs, lambda o: (o.bowler, o.phase), base_bowl_phase, BOWL_PHASE_PRIOR)
+
+        # Batter vs pace / spin residuals shrunk toward 1 (uses known bowler styles).
+        spin_map = _known_bowler_spin() if bowler_spin is None else bowler_spin
+        styled_obs = [o for o in obs if o.bowler in spin_map]
+
+        def base_bat_style(o):
+            return _normalize(_mul(base_bat2(o), self.bat[o.batter], self.bowl_phase[(o.bowler, o.phase)]))
+
+        self.bat_style = _fit_factor(styled_obs, lambda o: (o.batter, spin_map[o.bowler]),
+                                     base_bat_style, BAT_STYLE_PRIOR) if styled_obs else {}
+
         self.extras_rate = []
         for d, w, n in phase_extras:
             self.extras_rate.append((w / d, n / d))
@@ -281,14 +313,27 @@ class BallModel:
 
     # ---------- probabilities ----------
 
-    def base_probs(self, batter, bowler, innings, phase, position, balls_faced):
-        """Fitted legal-ball probabilities with no game knobs (cached)."""
-        key = (batter, bowler, innings, phase, pos_bucket(position), settle_bucket(balls_faced))
+    def base_probs(self, batter, bowler, innings, phase, position, balls_faced, bowl_is_spin=None):
+        """Fitted legal-ball probabilities with no game knobs (cached).
+        Known batters use their intrinsic usual position bucket rather than the live slot,
+        so promoting a tailender never upgrades them to top-order batting stats."""
+        pb = self.usual_pos[batter] if batter in self.usual_pos else pos_bucket(position)
+        sb = settle_bucket(balls_faced)
+        spin_key = None if bowl_is_spin is None else bool(bowl_is_spin)
+        key = (batter, bowler, innings, phase, pb, sb, spin_key)
         p = self._base.get(key)
         if p is None:
-            p = tuple(_normalize(_mul(self.league[innings][phase], self.pos.get((phase, key[4]), ONES),
-                                      self.settle.get((phase, key[5]), ONES),
-                                      self.bat.get(batter, ONES), self.bowl.get(bowler, ONES))))
+            factors = [
+                self.league[innings][phase],
+                self.pos.get((phase, pb), ONES),
+                self.settle.get((phase, sb), ONES),
+                self.bat.get(batter, ONES),
+                self.bowl.get(bowler, ONES),
+                self.bowl_phase.get((bowler, phase), ONES),
+            ]
+            if spin_key is not None:
+                factors.append(self.bat_style.get((batter, spin_key), ONES))
+            p = tuple(_normalize(_mul(*factors)))
             self._base[key] = p
         return p
 

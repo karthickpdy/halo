@@ -71,6 +71,50 @@ class Mechanics(unittest.TestCase):
         self.assertIn("batter", mx.matchup_text("slo", "L"))
         self.assertEqual(mx.matchup_text("pace_r", "L"), "neutral")
 
+    def test_situational_field_and_plan_counterplay(self):
+        base = (0.35, 0.35, 0.06, 0.01, 0.11, 0.06, 0.05, 0.01)
+        def eval_case(**kw):
+            defaults = dict(aggression="balanced", plan="mix", field="balanced", bowl_style="pace_r",
+                            bat_hand="R", pitch="slow", phase=1, innings=0, dew="none",
+                            bat_form=None, bowl_form=None, baseline_pitch="slow",
+                            balls_faced=10, batter_role="anchor", repeat_plan=False)
+            defaults.update(kw)
+            p = mx.combine(base, mx.modifiers(**defaults))
+            rpb = p[1] + 2 * p[2] + 3 * p[3] + 4 * p[4] + 6 * p[5] + p[7]
+            return rpb, p[6]
+
+        # Attacking field hunts new batters & tailenders more than set batters, and leaks boundaries vs set batters
+        r_att_new, w_att_new = eval_case(field="attacking", balls_faced=2)
+        r_att_set, w_att_set = eval_case(field="attacking", balls_faced=20)
+        self.assertGreater(w_att_new, w_att_set)
+        self.assertGreater(r_att_set, r_att_new)
+
+        # Powerplay field restriction: defensive field cannot save boundaries like it does in middle overs
+        r_def_pp, _ = eval_case(field="defensive", phase=0, balls_faced=18)
+        r_def_mid, _ = eval_case(field="defensive", phase=1, balls_faced=18)
+        self.assertGreater(r_def_pp, r_def_mid)
+
+        # Wide plan slows down sloggers relative to balanced batters
+        r_wide_hit, _ = eval_case(plan="wide", aggression="hit_out", balls_faced=18)
+        r_mix_hit, _ = eval_case(plan="mix", aggression="hit_out", balls_faced=18)
+        self.assertLess(r_wide_hit, r_mix_hit)
+
+        # Repeating a non-mix plan against a settled batter loses edge (more runs, fewer wickets)
+        r_fresh, w_fresh = eval_case(plan="stumps", balls_faced=16, repeat_plan=False)
+        r_rep, w_rep = eval_case(plan="stumps", balls_faced=16, repeat_plan=True)
+        self.assertGreater(r_rep, r_fresh)
+        self.assertLess(w_rep, w_fresh)
+
+    def test_tailender_promotion_does_not_upgrade_batting_skill(self):
+        from cricket_captain.ballmodel import LEGAL, RUNS, WICKET
+        from cricket_captain.tournament import cup_model
+        m = cup_model()
+        bumrah = m.base_probs("JJ Bumrah", "K Rabada", 1, 1, 5, 0, bowl_is_spin=False)
+        jadeja = m.base_probs("RA Jadeja", "K Rabada", 1, 1, 5, 0, bowl_is_spin=False)
+        sr = lambda p: 100 * sum(p[k] * RUNS[LEGAL[k]] for k in range(len(LEGAL)))
+        self.assertLess(sr(bumrah), sr(jadeja) - 20.0)
+        self.assertGreater(bumrah[WICKET], jadeja[WICKET])
+
 
 class Play(unittest.TestCase):
     @classmethod

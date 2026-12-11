@@ -99,6 +99,7 @@ class Pipeline(unittest.TestCase):
         self.assertIn('"bowler"', first["bowling"])
         self.assertIn("wicket chance", first["bowling"])
         self.assertIn("hit_out", first["batting"])
+        self.assertIn("plan with a", first["batting"])
         self.assertIn('"xi"', first["xi"])
         self.assertIn("Waiting to bat", first["new_batter"])
 

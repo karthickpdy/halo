@@ -54,7 +54,7 @@ PLAN_KNOB = {
     "short":  (1.10, 0.90, 0.90, 1.00, 0.950, 1.300, 1.18, 1.0),   # bouncers: catches or sixes
     "mix":    (1.0,) * 8,
 }
-PLAN_WIDES = {"stumps": 0.8, "wide": 1.6, "short": 1.2, "mix": 1.0}
+PLAN_WIDES = {"stumps": 0.8, "wide": 2.0, "short": 1.2, "mix": 1.0}
 FIELD_KNOB = {
     "attacking": (1.00, 0.92, 0.95, 1.00, 1.262, 1.000, 1.15, 1.0),  # catchers in, gaps in the ring
     "balanced":  (1.0,) * 8,
@@ -62,6 +62,27 @@ FIELD_KNOB = {
 }
 # Short balls punish hitters who swing, and reward bowlers against blockers.
 SHORT_VS_HITTER = (1.0, 1.0, 1.0, 1.0, 1.0, 1.15, 1.15, 1.0)
+
+# Situational field counterplay (all inactive when field == "balanced"):
+#   - attacking field hunts new batters (<6 balls) and tailenders, but leaks gaps to settling/set batters
+#   - defensive field saves boundaries against set batters outside the powerplay, but gifts singles/safety
+#     to new batters and cannot put boundary riders out in the powerplay (only 2 outside the 30-yard circle)
+#                             0     1     2     3     4     6     W     bye
+FIELD_ATTACK_VS_VULN =     (1.02, 0.92, 0.95, 1.00, 0.98, 1.00, 1.28, 1.0)
+FIELD_ATTACK_VS_MID =      (0.94, 0.98, 1.00, 1.00, 1.16, 1.12, 0.90, 1.0)
+FIELD_ATTACK_VS_SET =      (0.90, 0.98, 1.00, 1.00, 1.32, 1.26, 0.80, 1.0)
+FIELD_DEFEND_VS_VULN =     (0.88, 1.24, 1.18, 1.00, 1.04, 1.02, 0.76, 1.0)
+FIELD_DEFEND_VS_SET =      (0.98, 1.12, 1.10, 1.00, 0.76, 0.78, 0.92, 1.0)
+FIELD_DEFEND_POWERPLAY =   (0.90, 1.06, 1.06, 1.00, 1.22, 1.15, 0.88, 1.0)
+
+# Situational bowling plan counterplay (all inactive when plan == "mix"):
+PLAN_STUMPS_VS_PASSIVE =   (1.02, 0.94, 0.96, 1.00, 0.98, 0.98, 1.22, 1.0)   # bowled/lbw vs new or defensive batter
+PLAN_STUMPS_VS_SET =       (0.92, 0.98, 1.00, 1.00, 1.22, 1.22, 0.88, 1.0)   # full & straight dispatched by settled batter
+PLAN_WIDE_VS_HIT =         (1.06, 1.02, 0.98, 1.00, 0.84, 0.80, 0.95, 1.0)   # wide yorkers suppress slogging
+PLAN_WIDE_VS_CALM =        (0.88, 1.18, 1.16, 1.00, 1.08, 1.05, 0.78, 1.0)   # milked for easy runs when batter isn't slogging
+PLAN_SHORT_VS_TAIL =       (1.12, 0.86, 0.88, 1.00, 0.85, 0.85, 1.38, 1.0)   # bouncers terrorize tailenders
+PLAN_SHORT_VS_SET =        (0.95, 0.96, 0.98, 1.00, 1.16, 1.20, 0.90, 1.0)   # set top-order batters pull short balls
+PLAN_REPEAT_PENALTY =      (0.94, 1.02, 1.02, 1.00, 1.14, 1.14, 0.90, 1.0)   # same non-mix plan 2 overs running vs settled batter
 
 # Matchups: ball turning away from the bat helps the bowler, turning in helps the batter.
 _AWAY = (1.05, 1.00, 0.97, 1.00, 0.92, 0.90, 1.12, 1.0)
@@ -134,11 +155,51 @@ def _ratio(a, b):
 
 
 def modifiers(*, aggression, plan, field, bowl_style, bat_hand, pitch, phase, innings, dew,
-              bat_form, bowl_form, baseline_pitch="slow"):
+              bat_form, bowl_form, baseline_pitch="slow", balls_faced=None, batter_role=None,
+              repeat_plan=False):
     """All game-layer knobs for one ball, as a list of multiplier vectors."""
     knobs = [AGG_KNOB[aggression], PLAN_KNOB[plan], FIELD_KNOB[field]]
-    if plan == "short" and aggression in ("attack", "hit_out"):
-        knobs.append(SHORT_VS_HITTER)
+    vulnerable = (batter_role == "tail") or (balls_faced is not None and balls_faced < 6)
+    settling = (batter_role != "tail") and (balls_faced is not None and 6 <= balls_faced < 15)
+    settled = (batter_role != "tail") and (balls_faced is not None and balls_faced >= 15)
+
+    # Situational field counterplay (balanced field stays completely neutral)
+    if field == "attacking":
+        if vulnerable:
+            knobs.append(FIELD_ATTACK_VS_VULN)
+        elif settled:
+            knobs.append(FIELD_ATTACK_VS_SET)
+        elif settling:
+            knobs.append(FIELD_ATTACK_VS_MID)
+    elif field == "defensive":
+        if phase == 0:
+            knobs.append(FIELD_DEFEND_POWERPLAY)
+        elif vulnerable:
+            knobs.append(FIELD_DEFEND_VS_VULN)
+        elif settled:
+            knobs.append(FIELD_DEFEND_VS_SET)
+
+    # Situational plan counterplay (mix plan stays completely neutral)
+    if plan == "stumps":
+        if vulnerable or aggression in ("block", "rotate"):
+            knobs.append(PLAN_STUMPS_VS_PASSIVE)
+        elif settling or settled:
+            knobs.append(PLAN_STUMPS_VS_SET)
+    elif plan == "wide":
+        if aggression in ("attack", "hit_out"):
+            knobs.append(PLAN_WIDE_VS_HIT)
+        else:
+            knobs.append(PLAN_WIDE_VS_CALM)
+    elif plan == "short":
+        if aggression in ("attack", "hit_out"):
+            knobs.append(SHORT_VS_HITTER)
+        if batter_role == "tail":
+            knobs.append(PLAN_SHORT_VS_TAIL)
+        elif settled:
+            knobs.append(PLAN_SHORT_VS_SET)
+    if repeat_plan and plan != "mix" and balls_faced is not None and balls_faced >= 6:
+        knobs.append(PLAN_REPEAT_PENALTY)
+
     m = MATCHUP.get((bowl_style, bat_hand))
     if m:
         knobs.append(m)

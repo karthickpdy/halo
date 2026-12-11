@@ -178,7 +178,13 @@ def batter_now(match, name):
     c = inn.cards.get(name)
     team = inn.batting
     on = " (on strike)" if name == inn.striker else ""
-    return f"{team.attrs[name].full}, {HAND[team.hand(name)]}: {c.runs} off {c.balls}{on}" if c else team.attrs[name].full
+    if not c:
+        return team.attrs[name].full
+    role = team.roles.get(name, team.attrs[name].role)
+    state = "tail" if role == "tail" else ("new" if c.balls < 6 else ("set" if c.balls >= 15 else "settling"))
+    bat_form = match.form.get(name, (None, None))[0]
+    cue = f", {mx.form_label(bat_form, c.balls)}" if c.balls >= 6 and bat_form is not None else ""
+    return f"{team.attrs[name].full}, {HAND[team.hand(name)]}: {c.runs} off {c.balls} [{state}{cue}]{on}"
 
 
 def prompt_bowling(match, team):
@@ -189,13 +195,19 @@ def prompt_bowling(match, team):
     lines.append("At the crease: " + "; ".join(batter_now(match, b) for b in (inn.striker, inn.non_striker) if b) + ".")
     lines.append(f"\nYou are choosing the bowler for over {inn.over_number + 1} of {inn.overs} "
                  f"({PHASE[inn.phase]}). A bowler may bowl {inn.quota} overs and never two in a row.")
+    if inn.phase == 0:
+        lines.append("Powerplay field rule: only 2 fielders allowed outside the circle (defensive fields cannot protect boundaries).")
+    if inn.last_plan and inn.last_plan != "mix":
+        lines.append(f"Previous over plan: {inn.last_plan} (repeating the same non-mix plan vs a set batter loses edge).")
     lines.append("Bowlers you can choose (projection: runs in the over and the chance of at least one wicket, "
                  "with a mixed plan and balanced field against these batters; then the same projection for each "
                  "plan and each field, as runs/wicket chance):")
     for b in options:
         p = inn.bowling.attrs[b]
         card = inn.bowl_cards.get(b)
-        so_far = f"{inn.overs_bowled(b)} over(s) bowled for {card.runs} runs and {card.wickets} wicket(s)" if card and card.balls \
+        bowl_form = match.form.get(b, (None, None))[1]
+        form_cue = f", {mx.form_label(bowl_form, card.balls)}" if card and card.balls >= 6 and bowl_form is not None else ""
+        so_far = f"{inn.overs_bowled(b)} over(s) bowled for {card.runs} runs and {card.wickets} wicket(s){form_cue}" if card and card.balls \
             else "not bowled yet"
         runs, wk = match.expected_over(b, aggr, "mix", "balanced", [x for x in (inn.striker, inn.non_striker) if x])
         matchups = ", ".join(f"{inn.batting.attrs[x].short}: {mx.matchup_text(p.bowl, inn.batting.hand(x))}"
@@ -229,8 +241,12 @@ def prompt_batting(match, team):
     bowler = inn.bowler
     style = inn.bowling.style(bowler)
     lines = situation(match, team)
+    bcard = inn.bowl_cards.get(bowler)
+    bowl_form = match.form.get(bowler, (None, None))[1]
+    form_cue = f", {mx.form_label(bowl_form, bcard.balls)}" if bcard and bcard.balls >= 6 and bowl_form is not None else ""
     lines.append(f"\nOver {inn.over_number + 1} ({PHASE[inn.phase]}) is bowled by {inn.bowling.attrs[bowler].full} "
-                 f"({style_text(style)}). Wickets in hand: {10 - inn.wickets}.")
+                 f"({style_text(style)}{form_cue}), bowling a {inn.plan} plan with a {inn.field} field. "
+                 f"Wickets in hand: {10 - inn.wickets}.")
     waiting = [inn.batting.attrs[n] for n in inn.yet_to_bat]
     if waiting:
         lines.append("Still to bat: " + ", ".join(f"{p.full} ({p.role})" for p in waiting) + ".")
@@ -646,11 +662,11 @@ class ChatPolicy:
 # ---------- evaluation ----------
 
 def run_cups(policy, cups=10, seed=0, synced=True, trace=None, out_dir=None, label=None, run_meta=None,
-             win_chance=0):
-    """Play `cups` World Cups with `policy` captaining India; returns (summary, trace).
+             win_chance=0, human="IND"):
+    """Play `cups` World Cups with `policy` captaining `human` (default IND); returns (summary, trace).
 
     Every decision is tagged with the run, the captain and its match; every match of every cup
-    (India's and AI v AI) is kept as a full record. With out_dir, the run is written as a
+    (human's and AI v AI) is kept as a full record. With out_dir, the run is written as a
     publishable folder (see records.py): manifest, decisions, matches, cups."""
     from cricket_captain import records
     from cricket_captain.tournament import FIXTURES, play_cup
@@ -661,11 +677,11 @@ def run_cups(policy, cups=10, seed=0, synced=True, trace=None, out_dir=None, lab
     stages, played, cup_results, match_rows = Counter(), Counter(), [], []
     for k in range(cups):
         start = len(trace)
-        cup = play_cup(seed + k, captain=lambda: ModelCaptain("IND", policy, trace),
+        cup = play_cup(seed + k, captain=lambda: ModelCaptain(human, policy, trace),
                        pick_xi=model_pick_xi(policy, trace), choose=model_toss(policy, trace),
-                       synced=synced, label=label, win_chance=win_chance)
+                       human=human, synced=synced, label=label, win_chance=win_chance)
         fixture = None
-        for i, r in enumerate(trace[start:], start):    # the XI call opens each of India's matches
+        for i, r in enumerate(trace[start:], start):    # the XI call opens each of the human side's matches
             if r["kind"] == "xi":
                 fixture = r["fixture"]
             fid = r.get("fixture", fixture)
@@ -681,13 +697,13 @@ def run_cups(policy, cups=10, seed=0, synced=True, trace=None, out_dir=None, lab
         for r in cup.results.values():
             if r["human"]:
                 played["played"] += 1
-                played["won"] += r["winner"] == "IND"
+                played["won"] += r["winner"] == human
     summary = summarize(policy, cups, stages, played, trace)
-    summary.update(seed=seed, synced=synced, cup_results=cup_results, run_id=run_id)
+    summary.update(seed=seed, synced=synced, human=human, cup_results=cup_results, run_id=run_id)
     if out_dir:
         manifest = {
             "run_id": run_id, "created_at": meta.pop("created_at", None) or records.now(),
-            "captain": {"team": "IND", "label": label,
+            "captain": {"team": human, "label": label,
                         "settings": policy.settings() if hasattr(policy, "settings") else None},
             "opponents": records.RULES_CAPTAIN + "; every side fields the XI it really played",
             "competition": "T20 World Cup 2024 from the Super 8: two groups of four, semi-finals, final",

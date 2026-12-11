@@ -652,3 +652,106 @@ Search captain (stopped by Srini after 8 of 48 cups, about 18 minutes a cup per 
 3/8 cups and 29/38 India matches (76%), the AI captain 1/8 and 20/34 (59%), search-focused SFT 2/8 and 22/35
 (63%), departing from the rules call at 70-90% of its decisions. Eight cups are too few for a conclusion; the
 direction agrees with the per-decision headroom. `results/diagnosis/search_captain_8cups.json`.
+
+
+## 2026-12-11 Simulator physics upgrade, Gate 1–3 validation, and Expert Iteration pipeline
+
+### Root-cause audit of the original simulator and prior methods
+
+Before running further GPU training, audited `results/decision_quality/rules_decisions.jsonl.gz`,
+`results/sft/labels_train.jsonl.gz`, `ballmodel.py`, `mechanics.py`, `engine.py`, and `llm_captain.py`:
+
+1. **Tailender-promotion loophole (`ballmodel.py` + `engine.py`):** `self.bat[batter]` was fitted
+   relative to `pos_bucket(actual_slot)` (shrunk toward `1.0`, `BAT_PRIOR=200`), and `base_probs()`
+   passed the *live* match slot (`card.position`). Promoting a tailender with thin batting history
+   (`JJ Bumrah`, 41 balls, `usual_pos=3`) to `#5` multiplied `pos_bucket(5) × ~1.0`, turning him
+   into an international `#5` batter (`SR 87.9, 20.2 balls/out` vs Rabada — close to `HH Pandya`
+   `91.9 / 23.0`). In `rules_decisions.jsonl.gz`, 3 of the 5 positive `>2% & 2 SE` `new_batter`
+   departures sent Bumrah in ahead of Jadeja, Kuldeep, or Arshdeep.
+2. **Flat bowling/field mechanics and missing real T20 levers:** In `rules_decisions.jsonl.gz`
+   (498 live decisions, 150 fresh rollouts), `DefaultCaptain` had 23 positive (`4.6%`) vs 10
+   negative (`2.0%`) calls at `> max(2%, 2 SE)`. Bowling was `7 positive vs 5 negative` with
+   **0/23 field changes** and **2/23 plan changes**: `mechanics.py` had tuned tactics to break even
+   at 8 runs/wicket (`DefaultCaptain`'s exact `WICKET_RUNS = 8.0`). Meanwhile `ballmodel.py` had no
+   bowler-by-phase or batter-vs-pace/spin splits (`bowl_roles` was prompt text only), `prompt_batting`
+   hid the bowler's `plan` and `field`, and `mx.form_label()` was never shown in prompts.
+3. **Multiple-testing inflation in `sft_data.py`:** `label()` ran `CONFIRM=200` on `top[:3] + rules`
+   and picked `max(keys)` on that same batch at `1.5 SE`, producing 17.3% `"search"` labels
+   (including 413/606 bowling search rows changing `plan`/`field`) even though `rules_decisions`
+   showed almost no genuine `plan`/`field` signal.
+
+### Approaches evaluated and discarded (for the writeup)
+
+| Approach | Status | Reason / Observed evidence |
+|---|---|---|
+| Offline GRPO v1 (no KL, LR `2e-5`) | **Discarded** | Corrupted player names (`"Jas"`, `"Suryak Kumar Yadav"`) because 90% of JSON tokens are shared so negative advantages hammer name tokens; invalid replies `0% → 9.0%`; `-0.004 ± 0.043` vs SFT. |
+| Offline GRPO v2 (KL `0.05`, LR `5e-6`) | **Discarded** | Fixed format (`0%` invalid), but `77%` of SFT samples were rules calls (reward 0), `20%` degenerate groups, and noisy 1.17-pt best-worst gaps near SE (`~0.8` pts); `21.0%` cups vs SFT `22.3%`. |
+| Self-play round 1 (ReST/RAFT, 512 cups) | **Discarded** | Whole-match credit assignment failed: once plays diverge after over 1, only `1.4%` (`864/59,689`) of positions were ever compared across >1 reply; `22.0%` cups vs SFT `22.3%`. |
+| Search-focused SFT (40% `sft_data.py` mix) | **Discarded** | Selection bias on `CONFIRM=200` (`max` of 4 at `1.5 SE`) inflated claimed gains (`+4.93` → `+1.98` on retest); per-decision `-0.010 ± 0.013` vs SFT (`25.0%` cups, inside noise). |
+| Pivot to Tanglish post-training | **Discarded** | Large base headroom (`inkling-2-mini 0.52/2`), but 44 references unreviewed by a Tamil speaker, no train/test set built, no Halo online GRPO for Mini, and Cricket already had full infra with <72h left. |
+| Rewrite from scratch as crunch-time-only game | **Discarded** | High engineering risk before Dec 13 cutoff and loses full World Cup comparability / web demo; upgrading existing physics + $V(s)$-guided Expert Iteration achieves high SNR without discarding the engine. |
+| Naive "no default-to-rules" argmax distillation | **Discarded** | On flat/tied overs, taking `argmax` of noisy 200-rollout estimates injects random coin-flip labels into SFT; cross-fitting estimates value cleanly but does not stop random argmax selection on ties. Replaced with single-nominee cross-fit gating (`exit_data.py`). |
+| First draft of situational `mechanics.py` | **Discarded (Gate 1)** | `FIELD_ATTACK_VS_VULN` gave both more wickets and fewer boundaries, and `PLAN_WIDE_VS_HIT` stacked too strongly, creating fixed-tactic loopholes (`fixed field=attacking 42%` cups, `fixed plan=wide 39%`). Rebalanced so every fixed tactic loses to `DefaultCaptain`. |
+| Pure linear-$V(s)$ labeling (no full-match confirm) | **Discarded (Gate 3)** | Linear $V(s)$ over-valued keeping wickets in over 19 and desperate chases (`85 off 35`), recommending `block` (`-0.1%` to `-1.6%` on 400 full-match rollouts). Kept $V(s)$ strictly as Stage-1 nominee ranker + Stage-2 fresh full-match confirmation, and switched $V(s)$ to effective wickets `min(wl, max(1, overs_left+1))`. |
+
+### Changes implemented (CPU-verified, no GPU spend)
+
+- **`ballmodel.py`:** Known batters use intrinsic `usual_pos[batter]` in `base_probs()` (kills the
+  tailender-promotion loophole); added empirical-Bayes residual factors `bowl_phase[(bowler, phase)]`
+  (`BOWL_PHASE_PRIOR=180`) and `bat_style[(batter, is_spin)]` (`BAT_STYLE_PRIOR=150`).
+- **`mechanics.py` & `engine.py`:** Added default-neutral situational field & plan counterplay:
+  attacking field hunts new (`<6` balls) and tail batters but leaks against settling/set batters;
+  defensive field protects boundaries vs set batters outside powerplay but cannot protect boundaries
+  in the powerplay (2-outside-circle rule) and gifts singles/safety to new/tail batters; `stumps`,
+  `wide`, `short` have counterplay + `last_plan` predictability penalty vs settled batters.
+  `DefaultCaptain` left untouched.
+- **`llm_captain.py`:** Exposed bowler's active `plan` & `field` in `prompt_batting`, batter state
+  (`[new]/[settling]/[set]/[tail]`) and `mx.form_label()` cues after 6+ balls, powerplay field rule
+  and `last_plan` in `prompt_bowling`, and `human=` multi-team support in `run_cups()`.
+- **`value_model.py` & `exit_data.py`:** Pure-Python Newton-IRLS win-probability surrogate $V(s)$ +
+  multi-team Expert Iteration generator (default trains on `IND ENG WI BAN AFG USA`, holding out
+  `SA` and `AUS` for fresh-team generalization eval). Uses $V(s)$ for Stage-1 single-nominee
+  selection, fresh full-match synced rollouts (`CONFIRM=250`) for unbiased Stage-2 confirmation
+  (`search` if `gain > max(1.5%, 1.8 SE)`, `anchor` if `<= 0.5%`, else drop ambiguous tie), and
+  built-in deterministic deduplication and dev/eval exclusion.
+
+### Completed CPU verification (Gates 1–3)
+
+- **Unit tests:** Full suite passed `76/76` after physics edits; 14/14 targeted tests including new
+  mechanics, tailender-fix, prompt-visibility, `ValueModel`, and `exit_data` tests passed.
+- **Gate 1 (60 synced World Cups, seeds 8000–8059, zero loopholes + realism):**
+  - Tailender fix: `JJ Bumrah` at `#5` = `SR 55.8, 14.1 bpo` (was `87.9 / 20.2`); `V Kohli 102.0 / 25.6`,
+    `SA Yadav 115.3 / 21.6`.
+  - Fitted pace vs spin SR: `S Dube` `140.6` pace / `160.4` spin; `RG Sharma` `177.2` pace / `145.2` spin.
+  - 1st-innings average: `158.8` (real Super 8: `164`).
+  - Zero loopholes: `DefaultCaptain` `65.5%` matches (`18.3%` cups) beat every fixed tactic:
+    `plan=stumps 48.0%`, `wide 51.1%`, `short 55.4%`, `field=attacking 61.7%`, `defensive 65.3%`,
+    `agg=block 33.0%`, `rotate 48.9%`, `attack 59.3%`, `hit_out 53.6%`.
+  - Situational tactics (Srini predicted situational field would be largest — confirmed):
+    `situational field only` **`71.3%`** matches / `38.3%` cups; `situational plan only` `67.7%` /
+    `35.0%`; `situational field+plan` **`72.6%`** matches / `40.0%` cups.
+- **Gate 2 (100 synced World Cups, seeds 8000–8099, `ValueSearchCaptain` vs `DefaultCaptain`):**
+  - $V(s)$ fitted on 47,089 inn1 + 40,358 inn2 states in 31s; held-out Brier `0.1758` (inn1), `0.0966` (inn2).
+  - **IND (100 cups):** `DefaultCaptain` `23.0%` cups / `66.0%` matches → **`ValueSearch ALL` `38.0%` cups (`+15.0% [+4.0, +26.0]`) / `72.5%` matches (`Δ/cup = +0.45 [+0.17, +0.73]`)**.
+  - **IND ablations (60 cups):** `BOWLING only` **`45.0%` cups (`+26.7% [+11.7, +41.7]`) / `73.7%` matches**; `BATTING only` **`36.7%` cups (`+18.3% [+5.0, +31.7]`) / `71.7%` matches**; `NEW_BATTER only` `25.0%` cups / `65.9%` matches (`Δ/cup = +0.02 [-0.33, +0.33]`, confirming tailender loophole is gone).
+  - **SA held-out team (100 cups):** `DefaultCaptain` `18.0%` cups / `55.1%` matches → **`ValueSearch ALL` `27.0%` cups (`+9.0% [-2.0, +20.0]`) / `66.3%` matches (`+11.2%`, `Δ/cup = +0.62 [+0.34, +0.90]`)**.
+- **Gate 3 (400-rollout full-match confirmation on top 10 prompt departures across IND & SA):**
+  - All 4 bowling departures confirmed positive and readable straight from the prompt (e.g., AFG 75/8 vs tailender: `stumps/attacking` **`+7.4% ± 2.3%`**; next over after `stumps`: `short/attacking` **`+6.4% ± 1.5%`**; AFG 45/5 vs new batter with Jadeja in great touch: `stumps/attacking` **`+1.9% ± 1.2%`**).
+  - 2/4 batting departures confirmed (`+1.5% ± 1.2%`, `+1.8% ± 1.3%`); 2/4 batting & 2/2 new_batter exposed linear-$V(s)$ over-blocking bias (`-0.1%` to `-1.6%`), validating Stage-2 full-match confirmation.
+- **CLI smoke test (`exit_data.py`, 3 multi-team cups `IND ENG WI`, seeds `2010–2012`, `rank_v=16`, `confirm=120`):**
+  - Completed in 64s total (26s `ValueModel` fit with `brier_inn1=0.177`, `brier_inn2=0.0982`; 32s labeling). Produced 8 confirmed search labels (`4 bowling`, `4 batting`, mean confirmed gain `+8.85` pts) with zero errors. Caught and fixed a small-batch mixing edge case so `--search-share` balances in-match search vs in-match anchor independently of pre-match XI/toss rows.
+
+Limitations: Gate 1–3 numbers are CPU simulator diagnostics; no LLM has been trained or evaluated on
+the upgraded simulator yet. Prior Modal SFT/GRPO checkpoints were trained on the old simulator and
+cannot be directly compared to new-simulator checkpoints without re-evaluating Base and Rules on the
+same upgraded simulator.
+
+### Planned next work (not yet run — awaiting Srini's go-ahead & budget)
+
+1. Generate Round-1 multi-team Expert Iteration dataset (`IND ENG WI BAN AFG USA`, holding out `SA`
+   and `AUS`) via `exit_data.py` on Modal CPUs, plus a fresh-rollout audit of a 100-row sample of
+   `"search"` labels to verify zero inflation.
+2. Train Round-1 SFT (`gpt-oss-20b` LoRA on Modal B200) and evaluate Base vs. Rules vs. Round-1 on
+   fresh synced World Cups for **both India and held-out South Africa / Australia**.
+3. If Round-1 clearly beats Base and approaches/beats Rules, collect Round-2 on-policy trajectories
+   from Round-1, re-label with `exit_data.py`, and train Round-2 Expert Iteration.
