@@ -6,3 +6,4 @@ results/sft/*.jsonl
 results/selfplay/*/train.jsonl
 results/focus/train.jsonl
 results/exit/*/*.jsonl
+results/cups/exit-eval-200/

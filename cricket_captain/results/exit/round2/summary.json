@@ -1,0 +1,64 @@
+{
+  "created_at": "2026-12-11T19:25:53+00:00",
+  "mode": "from_traces",
+  "cups": 120,
+  "teams": [
+    "AFG",
+    "BAN",
+    "ENG",
+    "IND",
+    "USA",
+    "WI"
+  ],
+  "seeds": "from_traces",
+  "sample_rate": 0.65,
+  "rank_v": 24,
+  "confirm_rollouts": 250,
+  "label_rule": "single V(s) nominee confirmed on 250 fresh full-match rollouts: search if gain > max(0.015, 1.8 SE), anchor if <= 0.005, else drop",
+  "value_model_meta": {
+    "seed0": 4000,
+    "n_matches": 2400,
+    "l2": 5.0,
+    "n_states_inn1": 47089,
+    "n_states_inn2": 40358,
+    "brier_inn1": 0.177,
+    "brier_inn2": 0.0982,
+    "seconds": 53.8
+  },
+  "train_stats": {
+    "raw_kept": 13399,
+    "after_dedup": 12543,
+    "conflicts_resolved": 28,
+    "search_rows": 2450,
+    "anchor_rows_available": 10093,
+    "final_rows": 4183,
+    "final_inmatch_search_share": 0.6
+  },
+  "dev_stats": {
+    "raw_kept": 2523,
+    "after_dedup": 2523,
+    "conflicts_resolved": 0,
+    "search_rows": 260,
+    "anchor_rows_available": 2263,
+    "final_rows": 2523,
+    "final_inmatch_search_share": 0.106
+  },
+  "train_by_kind_source": {
+    "batting:anchor": 697,
+    "batting:search": 760,
+    "bowling:anchor": 651,
+    "bowling:search": 1443,
+    "new_batter:anchor": 285,
+    "new_batter:search": 247,
+    "toss:anchor": 50,
+    "xi:anchor": 39,
+    "xi:real_xi": 11
+  },
+  "train_search_gain_mean": 0.0599,
+  "code": {
+    "commit": null,
+    "dirty": false
+  },
+  "simulator_version": "7474f6e53f43f8a8",
+  "seconds": 1078.6
+}

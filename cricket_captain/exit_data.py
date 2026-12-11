@@ -202,11 +202,21 @@ _WORK = {}
 
 def _worker(job):
     cup_seed, team = job
+    cache_dir = _WORK.get("cache_dir")
+    cache_file = cache_dir / f"cup_{cup_seed}_{team}.jsonl" if cache_dir else None
+    if cache_file and cache_file.exists():
+        return [json.loads(l) for l in open(cache_file)]
     rng = random.Random(f"exit:{team}:{cup_seed}")
     examples = []
     pol = ExitCollector(team, SD.behaviour_for(cup_seed), rng, examples, cup_seed, _WORK["vmodel"],
                         sample_rate=_WORK["sample_rate"], rank_v=_WORK["rank_v"], confirm=_WORK["confirm"])
     L.run_cups(pol, cups=1, seed=cup_seed, human=team)
+    if cache_file:
+        tmp = cache_file.with_suffix(".tmp")
+        with open(tmp, "w") as f:
+            for ex in examples:
+                f.write(json.dumps(ex) + "\n")
+        tmp.replace(cache_file)
     return examples
 
 
@@ -253,12 +263,22 @@ def _trace_worker(cup_dir_str):
     man = json.load(open(cup_dir / "manifest.json"))
     team = man["captain"].get("team", "IND")
     cup_seed = int(man["seeds"][0])
+    cache_dir = _WORK.get("cache_dir")
+    cache_file = cache_dir / f"trace_{cup_seed}_{team}.jsonl" if cache_dir else None
+    if cache_file and cache_file.exists():
+        return [json.loads(l) for l in open(cache_file)]
     trace = L.load_decisions(cup_dir / "decisions.jsonl.gz")
     rng = random.Random(f"exitr2:{team}:{cup_seed}")
     examples = []
     pol = TraceRelabeller(team, cup_seed, trace, rng, examples, _WORK["vmodel"],
                           sample_rate=_WORK["sample_rate"], rank_v=_WORK["rank_v"], confirm=_WORK["confirm"])
     L.run_cups(pol, cups=1, seed=cup_seed, human=team)
+    if cache_file:
+        tmp = cache_file.with_suffix(".tmp")
+        with open(tmp, "w") as f:
+            for ex in examples:
+                f.write(json.dumps(ex) + "\n")
+        tmp.replace(cache_file)
     return examples
 
 
@@ -352,7 +372,10 @@ def main():
         vmodel = fit_value_model(model=model)
         vmodel.save(out / "value_model.json")
 
-    _WORK.update(vmodel=vmodel, sample_rate=args.sample_rate, rank_v=args.rank_v, confirm=args.confirm)
+    cache_dir = out / "raw_cups"
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    _WORK.update(vmodel=vmodel, sample_rate=args.sample_rate, rank_v=args.rank_v,
+                 confirm=args.confirm, cache_dir=cache_dir)
     t0 = time.time()
     if args.from_traces:
         trace_root = pathlib.Path(args.from_traces)

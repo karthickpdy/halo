@@ -755,3 +755,90 @@ same upgraded simulator.
    fresh synced World Cups for **both India and held-out South Africa / Australia**.
 3. If Round-1 clearly beats Base and approaches/beats Rules, collect Round-2 on-policy trajectories
    from Round-1, re-label with `exit_data.py`, and train Round-2 Expert Iteration.
+
+
+## 2026-12-11 Overnight run: Multi-team Expert Iteration (Round 1 & Round 2) on upgraded simulator
+
+Authorized budget: $30 on Modal (Srini, 2026-12-11). Estimated total spend across all runs below:
+**~$15 / $30** (exact Modal billing to be confirmed on dashboard). Simulator version: `7474f6e53f43f8a8`.
+
+### Pipeline runs and artifacts (Modal Volume `halo-runs`)
+
+1. **Round-1 data generation (`exit_data.py`, 480 cups, 6 teams `IND,ENG,WI,BAN,AFG,USA`, seeds `2000–2479`):**
+   - First 64-CPU attempt (`ap-8oKoiFCJvCVyZjCbM5ZwFJ`) was preempted at `336/480` cups; added per-cup
+     checkpoint/resume caching (`raw_cups/`) and periodic `volume.commit()` to `exit_data.py`/`modal_exit.py`
+     and switched to 32 CPUs (`ap-kwhi1FQsNbQuNyt5UkILVF`), which finished in `2,114 s` (35.2 min).
+   - Output `/mnt/halo/exit/round1`: `ValueModel` (`brier_inn1=0.177`, `brier_inn2=0.0982`), `3,809`
+     deduplicated train rows (`2,232` confirmed `"search"` rows = `60.0%` of in-match rows, mean
+     confirmed gain `+6.31` win-prob pts over anchor on 200 fresh full-match rollouts: `1,357` bowling
+     `+6.93%`, `660` batting `+5.26%`, `215` new batter `+5.64%`), and `2,523` disjoint dev rows.
+     **South Africa (`SA`) and Australia (`AUS`) were 100% held out from training.**
+2. **Round-1 SFT (`cricket-captain-exit-r1`, Modal B200, `ap-XyeBjGtu70GhmgmbdljeyW`):**
+   - Base `openai/gpt-oss-20b`, LoRA (`r=64`, `alpha=128`, attention + experts + router), 3 epochs,
+     `lr=1e-4`, 321 steps in `684 s` (11.4 min); `train_loss=0.0994`, `eval_loss=0.0728`,
+     `eval_mean_token_accuracy=0.9767`. Checkpoint: `/mnt/halo/checkpoints/cricket-captain-exit-r1/checkpoint-321`.
+3. **Round-2 on-policy trajectory collection (`ap-nUYoIMyS6xk8PjEgnArHkP`, Modal H100):**
+   - `ExIt Round 1` played 120 on-policy cups (`20` per training team across `IND,ENG,WI,BAN,AFG,USA`,
+     `seeds 7210–7229`, `T=0.2`) in 12 min → `/mnt/halo/cups/exit-r1-onpolicy`.
+4. **Round-2 on-policy relabeling (`ap-jaKwNjSviSGlDnpjMOrmIb`, Modal 32 CPUs):**
+   - Replayed all 120 Round-1 cups using **Round-1's own call as `anchor`**, `sample_rate=0.65`,
+     `rank_v=24`, `CONFIRM=250` fresh full-match rollouts, retaining up to `3,000` Round-1 rows +
+     exact same `2,523` dev rows (`1,079 s`, 18 min).
+   - Output `/mnt/halo/exit/round2`: `4,183` train rows (`2,450` confirmed `"search"` rows = `60.0%`
+     of in-match rows, mean confirmed gain `+5.99` pts: `1,443` bowling, `760` batting, `247` new batter).
+5. **Round-2 SFT (`cricket-captain-exit-r2`, Modal B200, `ap-KC57UKz7brSkzPGPJLuGZs`):**
+   - Continued from `cricket-captain-exit-r1/checkpoint-321`, 1.5 epochs, `lr=3e-5`, 177 steps in
+     `483 s` (8.0 min); `train_loss=0.0756`. Checkpoint: `/mnt/halo/checkpoints/cricket-captain-exit-r2/checkpoint-177`.
+
+### Results: 200 Synced World Cups (`seeds 6000–6199`, `T=0`) on India & Held-Out South Africa
+
+Modal eval apps: Base (`ap-rbp0LtKTPI8FKhyLfpT0JM`, low reasoning, `T=0`), Round 1 (`ap-NPMEGSciA4HFoqWsPe4fSB`,
+direct JSON, `T=0`), Round 2 (`ap-P5pv0xOBdXXi8KdVDL1LoT`, direct JSON, `T=0`). Rules run locally on CPU.
+Compact per-cup summaries saved in `results/cups/exit200/*.json`; full traces on Modal Volume `/cups/exit-eval-200/`.
+
+#### India (in-distribution team)
+
+| Captain | Cups won [Wilson 95% CI] | Matches won [Wilson 95% CI] | Invalid |
+|---|---|---|---|
+| `AI captain (Rules)` | 50/200 (25.0% [20%–31%]) | 558/839 (66.5% [63%–70%]) | 0.0% |
+| `Base gpt-oss-20b` (low reasoning) | 50/200 (25.0% [20%–31%]) | 541/843 (64.2% [61%–67%]) | 3.1% |
+| `ExIt Round 1` (`checkpoint-321`) | 87/200 (43.5% [37%–50%]) | 673/893 (75.4% [72%–78%]) | 0.0% |
+| **`ExIt Round 2` (`checkpoint-177`)** | **91/200 (45.5% [39%–52%])** | **690/909 (75.9% [73%–79%])** | **0.0%** |
+
+Paired per-cup differences (bootstrap 95% CI, n=200):
+- `ExIt Round 1 − Base`: cup wins `+0.185 [+0.100, +0.270]`, matches/cup `+0.660 [+0.450, +0.870]`
+- `ExIt Round 1 − Rules`: cup wins `+0.185 [+0.105, +0.265]`, matches/cup `+0.575 [+0.360, +0.785]`
+- **`ExIt Round 2 − Base`**: cup wins **`+0.205 [+0.115, +0.290]`**, matches/cup **`+0.745 [+0.540, +0.955]`**
+- **`ExIt Round 2 − Rules`**: cup wins **`+0.205 [+0.120, +0.290]`**, matches/cup **`+0.660 [+0.445, +0.885]`**
+- `ExIt Round 2 − Round 1`: cup wins `+0.020 [-0.060, +0.105]`, matches/cup `+0.085 [-0.110, +0.290]`
+
+#### South Africa (100% held-out unseen team — zero SA training rows)
+
+| Captain | Cups won [Wilson 95% CI] | Matches won [Wilson 95% CI] | Invalid |
+|---|---|---|---|
+| `AI captain (Rules)` | 30/200 (15.0% [11%–21%]) | 438/781 (56.1% [53%–60%]) | 0.0% |
+| `Base gpt-oss-20b` (low reasoning) | 15/200 (7.5% [5%–12%]) | 328/718 (45.7% [42%–49%]) | 7.1% |
+| `ExIt Round 1` (`checkpoint-321`) | 54/200 (27.0% [21%–34%]) | 520/830 (62.7% [59%–66%]) | 1.3% |
+| **`ExIt Round 2` (`checkpoint-177`)** | **51/200 (25.5% [20%–32%])** | **490/807 (60.7% [57%–64%])** | **0.1%** |
+
+Paired per-cup differences (bootstrap 95% CI, n=200):
+- `ExIt Round 1 − Base`: cup wins `+0.195 [+0.130, +0.260]`, matches/cup `+0.960 [+0.760, +1.160]`
+- `ExIt Round 1 − Rules`: cup wins `+0.120 [+0.050, +0.190]`, matches/cup `+0.410 [+0.195, +0.630]`
+- **`ExIt Round 2 − Base`**: cup wins **`+0.180 [+0.115, +0.245]`**, matches/cup **`+0.810 [+0.610, +1.015]`**
+- **`ExIt Round 2 − Rules`**: cup wins **`+0.105 [+0.025, +0.180]`**, matches/cup **`+0.260 [+0.035, +0.490]`**
+- `ExIt Round 2 − Round 1`: cup wins `-0.015 [-0.090, +0.060]`, matches/cup `-0.150 [-0.360, +0.065]`
+
+### Key takeaways & limitations
+- **Main result:** Cross-fitted multi-team Expert Iteration on the upgraded tactical simulator
+  produced a massive, statistically decisive jump over **both** `Base gpt-oss-20b` and the
+  hand-written `Rules` captain: **IND `25.0% → 45.5%` cups** (`66.5% → 75.9%` matches, `0.0%` invalid),
+  and on **100% unseen South Africa `7.5% (Base) / 15.0% (Rules) → 25.5%–27.0%` cups** (`45.7% / 56.1% → 60.7%–62.7%` matches).
+- **Round 1 vs. Round 2:** On IND, Round 2 nudged higher (`43.5% → 45.5%` cups, `75.4% → 75.9%` matches,
+  inside 200-cup noise). On unseen SA, Round 2 eliminated nearly all `xi` name-hallucination errors
+  (`1.3% → 0.1%` invalid), while staying statistically level with Round 1 on win rate (`25.5%` vs `27.0%`).
+- **Remaining caveats / optional next checks (not run yet, ~$15 budget unused):**
+  - Fresh-seed sealed evaluation on completely unseen `AUS` (the second held-out team) and/or fresh
+    seeds `6200–6299` to separate dev-like selection between Round 1 and Round 2 before finalizing
+    the submission checkpoint.
+  - Exact Modal billing check on the dashboard; publishing checkpoints/datasets to Hugging Face and
+    filling `competition/submission.yaml` await Srini's explicit authorization.

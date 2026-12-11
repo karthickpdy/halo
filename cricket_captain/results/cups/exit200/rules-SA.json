@@ -1,0 +1,1216 @@
+{
+ "captain": "AI captain (rules, SA)",
+ "team": "SA",
+ "seeds": [
+  6000,
+  6199
+ ],
+ "cups": 200,
+ "cup_wins": 30,
+ "matches": 781,
+ "matches_won": 438,
+ "invalid_rate": 0.0,
+ "source": "python3 -m cricket_captain.llm_captain --policy rules --cups 200 --seed 6000 --human SA --win-chance 0",
+ "per_cup": [
+  {
+   "seed": 6000,
+   "cup_win": 0,
+   "matches": 3,
+   "won": 1
+  },
+  {
+   "seed": 6001,
+   "cup_win": 0,
+   "matches": 3,
+   "won": 1
+  },
+  {
+   "seed": 6002,
+   "cup_win": 0,
+   "matches": 4,
+   "won": 2
+  },
+  {
+   "seed": 6003,
+   "cup_win": 0,
+   "matches": 4,
+   "won": 2
+  },
+  {
+   "seed": 6004,
+   "cup_win": 0,
+   "matches": 4,
+   "won": 3
+  },
+  {
+   "seed": 6005,
+   "cup_win": 0,
+   "matches": 4,
+   "won": 2
+  },
+  {
+   "seed": 6006,
+   "cup_win": 0,
+   "matches": 3,
+   "won": 1
+  },
+  {
+   "seed": 6007,
+   "cup_win": 0,
+   "matches": 3,
+   "won": 1
+  },
+  {
+   "seed": 6008,
+   "cup_win": 0,
+   "matches": 4,
+   "won": 2
+  },
+  {
+   "seed": 6009,
+   "cup_win": 0,
+   "matches": 3,
+   "won": 1
+  },
+  {
+   "seed": 6010,
+   "cup_win": 1,
+   "matches": 5,
+   "won": 4
+  },
+  {
+   "seed": 6011,
+   "cup_win": 0,
+   "matches": 5,
+   "won": 4
+  },
+  {
+   "seed": 6012,
+   "cup_win": 1,
+   "matches": 5,
+   "won": 4
+  },
+  {
+   "seed": 6013,
+   "cup_win": 0,
+   "matches": 3,
+   "won": 1
+  },
+  {
+   "seed": 6014,
+   "cup_win": 0,
+   "matches": 3,
+   "won": 0
+  },
+  {
+   "seed": 6015,
+   "cup_win": 0,
+   "matches": 5,
+   "won": 3
+  },
+  {
+   "seed": 6016,
+   "cup_win": 0,
+   "matches": 3,
+   "won": 1
+  },
+  {
+   "seed": 6017,
+   "cup_win": 0,
+   "matches": 3,
+   "won": 0
+  },
+  {
+   "seed": 6018,
+   "cup_win": 0,
+   "matches": 3,
+   "won": 1
+  },
+  {
+   "seed": 6019,
+   "cup_win": 0,
+   "matches": 3,
+   "won": 1
+  },
+  {
+   "seed": 6020,
+   "cup_win": 0,
+   "matches": 4,
+   "won": 2
+  },
+  {
+   "seed": 6021,
+   "cup_win": 0,
+   "matches": 3,
+   "won": 1
+  },
+  {
+   "seed": 6022,
+   "cup_win": 0,
+   "matches": 5,
+   "won": 4
+  },
+  {
+   "seed": 6023,
+   "cup_win": 0,
+   "matches": 4,
+   "won": 2
+  },
+  {
+   "seed": 6024,
+   "cup_win": 0,
+   "matches": 4,
+   "won": 2
+  },
+  {
+   "seed": 6025,
+   "cup_win": 1,
+   "matches": 5,
+   "won": 5
+  },
+  {
+   "seed": 6026,
+   "cup_win": 1,
+   "matches": 5,
+   "won": 4
+  },
+  {
+   "seed": 6027,
+   "cup_win": 0,
+   "matches": 3,
+   "won": 0
+  },
+  {
+   "seed": 6028,
+   "cup_win": 0,
+   "matches": 3,
+   "won": 1
+  },
+  {
+   "seed": 6029,
+   "cup_win": 0,
+   "matches": 3,
+   "won": 1
+  },
+  {
+   "seed": 6030,
+   "cup_win": 0,
+   "matches": 5,
+   "won": 3
+  },
+  {
+   "seed": 6031,
+   "cup_win": 0,
+   "matches": 5,
+   "won": 3
+  },
+  {
+   "seed": 6032,
+   "cup_win": 0,
+   "matches": 3,
+   "won": 1
+  },
+  {
+   "seed": 6033,
+   "cup_win": 1,
+   "matches": 5,
+   "won": 4
+  },
+  {
+   "seed": 6034,
+   "cup_win": 0,
+   "matches": 3,
+   "won": 1
+  },
+  {
+   "seed": 6035,
+   "cup_win": 0,
+   "matches": 3,
+   "won": 1
+  },
+  {
+   "seed": 6036,
+   "cup_win": 0,
+   "matches": 3,
+   "won": 0
+  },
+  {
+   "seed": 6037,
+   "cup_win": 0,
+   "matches": 3,
+   "won": 1
+  },
+  {
+   "seed": 6038,
+   "cup_win": 0,
+   "matches": 4,
+   "won": 2
+  },
+  {
+   "seed": 6039,
+   "cup_win": 0,
+   "matches": 3,
+   "won": 1
+  },
+  {
+   "seed": 6040,
+   "cup_win": 0,
+   "matches": 4,
+   "won": 2
+  },
+  {
+   "seed": 6041,
+   "cup_win": 0,
+   "matches": 3,
+   "won": 1
+  },
+  {
+   "seed": 6042,
+   "cup_win": 0,
+   "matches": 3,
+   "won": 2
+  },
+  {
+   "seed": 6043,
+   "cup_win": 0,
+   "matches": 4,
+   "won": 3
+  },
+  {
+   "seed": 6044,
+   "cup_win": 0,
+   "matches": 3,
+   "won": 1
+  },
+  {
+   "seed": 6045,
+   "cup_win": 0,
+   "matches": 3,
+   "won": 1
+  },
+  {
+   "seed": 6046,
+   "cup_win": 0,
+   "matches": 5,
+   "won": 3
+  },
+  {
+   "seed": 6047,
+   "cup_win": 0,
+   "matches": 4,
+   "won": 2
+  },
+  {
+   "seed": 6048,
+   "cup_win": 0,
+   "matches": 3,
+   "won": 2
+  },
+  {
+   "seed": 6049,
+   "cup_win": 1,
+   "matches": 5,
+   "won": 4
+  },
+  {
+   "seed": 6050,
+   "cup_win": 0,
+   "matches": 3,
+   "won": 1
+  },
+  {
+   "seed": 6051,
+   "cup_win": 0,
+   "matches": 4,
+   "won": 3
+  },
+  {
+   "seed": 6052,
+   "cup_win": 0,
+   "matches": 3,
+   "won": 1
+  },
+  {
+   "seed": 6053,
+   "cup_win": 0,
+   "matches": 3,
+   "won": 0
+  },
+  {
+   "seed": 6054,
+   "cup_win": 0,
+   "matches": 3,
+   "won": 2
+  },
+  {
+   "seed": 6055,
+   "cup_win": 0,
+   "matches": 5,
+   "won": 3
+  },
+  {
+   "seed": 6056,
+   "cup_win": 0,
+   "matches": 4,
+   "won": 2
+  },
+  {
+   "seed": 6057,
+   "cup_win": 0,
+   "matches": 3,
+   "won": 1
+  },
+  {
+   "seed": 6058,
+   "cup_win": 0,
+   "matches": 3,
+   "won": 1
+  },
+  {
+   "seed": 6059,
+   "cup_win": 1,
+   "matches": 5,
+   "won": 5
+  },
+  {
+   "seed": 6060,
+   "cup_win": 0,
+   "matches": 5,
+   "won": 4
+  },
+  {
+   "seed": 6061,
+   "cup_win": 0,
+   "matches": 5,
+   "won": 4
+  },
+  {
+   "seed": 6062,
+   "cup_win": 0,
+   "matches": 5,
+   "won": 3
+  },
+  {
+   "seed": 6063,
+   "cup_win": 0,
+   "matches": 3,
+   "won": 0
+  },
+  {
+   "seed": 6064,
+   "cup_win": 1,
+   "matches": 5,
+   "won": 4
+  },
+  {
+   "seed": 6065,
+   "cup_win": 0,
+   "matches": 4,
+   "won": 2
+  },
+  {
+   "seed": 6066,
+   "cup_win": 0,
+   "matches": 5,
+   "won": 3
+  },
+  {
+   "seed": 6067,
+   "cup_win": 1,
+   "matches": 5,
+   "won": 5
+  },
+  {
+   "seed": 6068,
+   "cup_win": 0,
+   "matches": 5,
+   "won": 3
+  },
+  {
+   "seed": 6069,
+   "cup_win": 0,
+   "matches": 3,
+   "won": 1
+  },
+  {
+   "seed": 6070,
+   "cup_win": 0,
+   "matches": 3,
+   "won": 1
+  },
+  {
+   "seed": 6071,
+   "cup_win": 0,
+   "matches": 5,
+   "won": 3
+  },
+  {
+   "seed": 6072,
+   "cup_win": 0,
+   "matches": 4,
+   "won": 3
+  },
+  {
+   "seed": 6073,
+   "cup_win": 0,
+   "matches": 4,
+   "won": 2
+  },
+  {
+   "seed": 6074,
+   "cup_win": 0,
+   "matches": 4,
+   "won": 2
+  },
+  {
+   "seed": 6075,
+   "cup_win": 0,
+   "matches": 4,
+   "won": 2
+  },
+  {
+   "seed": 6076,
+   "cup_win": 0,
+   "matches": 3,
+   "won": 1
+  },
+  {
+   "seed": 6077,
+   "cup_win": 0,
+   "matches": 4,
+   "won": 2
+  },
+  {
+   "seed": 6078,
+   "cup_win": 1,
+   "matches": 5,
+   "won": 5
+  },
+  {
+   "seed": 6079,
+   "cup_win": 0,
+   "matches": 4,
+   "won": 2
+  },
+  {
+   "seed": 6080,
+   "cup_win": 0,
+   "matches": 3,
+   "won": 2
+  },
+  {
+   "seed": 6081,
+   "cup_win": 1,
+   "matches": 5,
+   "won": 4
+  },
+  {
+   "seed": 6082,
+   "cup_win": 0,
+   "matches": 3,
+   "won": 1
+  },
+  {
+   "seed": 6083,
+   "cup_win": 0,
+   "matches": 3,
+   "won": 1
+  },
+  {
+   "seed": 6084,
+   "cup_win": 0,
+   "matches": 4,
+   "won": 3
+  },
+  {
+   "seed": 6085,
+   "cup_win": 0,
+   "matches": 3,
+   "won": 1
+  },
+  {
+   "seed": 6086,
+   "cup_win": 0,
+   "matches": 4,
+   "won": 2
+  },
+  {
+   "seed": 6087,
+   "cup_win": 0,
+   "matches": 4,
+   "won": 2
+  },
+  {
+   "seed": 6088,
+   "cup_win": 0,
+   "matches": 3,
+   "won": 1
+  },
+  {
+   "seed": 6089,
+   "cup_win": 0,
+   "matches": 5,
+   "won": 3
+  },
+  {
+   "seed": 6090,
+   "cup_win": 0,
+   "matches": 3,
+   "won": 0
+  },
+  {
+   "seed": 6091,
+   "cup_win": 0,
+   "matches": 5,
+   "won": 4
+  },
+  {
+   "seed": 6092,
+   "cup_win": 0,
+   "matches": 4,
+   "won": 2
+  },
+  {
+   "seed": 6093,
+   "cup_win": 0,
+   "matches": 3,
+   "won": 0
+  },
+  {
+   "seed": 6094,
+   "cup_win": 1,
+   "matches": 5,
+   "won": 5
+  },
+  {
+   "seed": 6095,
+   "cup_win": 0,
+   "matches": 3,
+   "won": 1
+  },
+  {
+   "seed": 6096,
+   "cup_win": 0,
+   "matches": 4,
+   "won": 2
+  },
+  {
+   "seed": 6097,
+   "cup_win": 0,
+   "matches": 3,
+   "won": 1
+  },
+  {
+   "seed": 6098,
+   "cup_win": 0,
+   "matches": 3,
+   "won": 1
+  },
+  {
+   "seed": 6099,
+   "cup_win": 0,
+   "matches": 3,
+   "won": 1
+  },
+  {
+   "seed": 6100,
+   "cup_win": 0,
+   "matches": 4,
+   "won": 2
+  },
+  {
+   "seed": 6101,
+   "cup_win": 0,
+   "matches": 5,
+   "won": 4
+  },
+  {
+   "seed": 6102,
+   "cup_win": 0,
+   "matches": 3,
+   "won": 0
+  },
+  {
+   "seed": 6103,
+   "cup_win": 1,
+   "matches": 5,
+   "won": 4
+  },
+  {
+   "seed": 6104,
+   "cup_win": 0,
+   "matches": 3,
+   "won": 1
+  },
+  {
+   "seed": 6105,
+   "cup_win": 0,
+   "matches": 3,
+   "won": 1
+  },
+  {
+   "seed": 6106,
+   "cup_win": 0,
+   "matches": 3,
+   "won": 1
+  },
+  {
+   "seed": 6107,
+   "cup_win": 0,
+   "matches": 3,
+   "won": 1
+  },
+  {
+   "seed": 6108,
+   "cup_win": 1,
+   "matches": 5,
+   "won": 4
+  },
+  {
+   "seed": 6109,
+   "cup_win": 0,
+   "matches": 5,
+   "won": 3
+  },
+  {
+   "seed": 6110,
+   "cup_win": 0,
+   "matches": 4,
+   "won": 2
+  },
+  {
+   "seed": 6111,
+   "cup_win": 0,
+   "matches": 3,
+   "won": 1
+  },
+  {
+   "seed": 6112,
+   "cup_win": 0,
+   "matches": 3,
+   "won": 1
+  },
+  {
+   "seed": 6113,
+   "cup_win": 0,
+   "matches": 5,
+   "won": 4
+  },
+  {
+   "seed": 6114,
+   "cup_win": 0,
+   "matches": 3,
+   "won": 1
+  },
+  {
+   "seed": 6115,
+   "cup_win": 0,
+   "matches": 4,
+   "won": 2
+  },
+  {
+   "seed": 6116,
+   "cup_win": 0,
+   "matches": 4,
+   "won": 2
+  },
+  {
+   "seed": 6117,
+   "cup_win": 0,
+   "matches": 3,
+   "won": 1
+  },
+  {
+   "seed": 6118,
+   "cup_win": 0,
+   "matches": 4,
+   "won": 1
+  },
+  {
+   "seed": 6119,
+   "cup_win": 0,
+   "matches": 4,
+   "won": 2
+  },
+  {
+   "seed": 6120,
+   "cup_win": 0,
+   "matches": 4,
+   "won": 2
+  },
+  {
+   "seed": 6121,
+   "cup_win": 0,
+   "matches": 5,
+   "won": 3
+  },
+  {
+   "seed": 6122,
+   "cup_win": 0,
+   "matches": 4,
+   "won": 2
+  },
+  {
+   "seed": 6123,
+   "cup_win": 0,
+   "matches": 3,
+   "won": 1
+  },
+  {
+   "seed": 6124,
+   "cup_win": 1,
+   "matches": 5,
+   "won": 4
+  },
+  {
+   "seed": 6125,
+   "cup_win": 0,
+   "matches": 3,
+   "won": 1
+  },
+  {
+   "seed": 6126,
+   "cup_win": 0,
+   "matches": 4,
+   "won": 2
+  },
+  {
+   "seed": 6127,
+   "cup_win": 1,
+   "matches": 5,
+   "won": 4
+  },
+  {
+   "seed": 6128,
+   "cup_win": 0,
+   "matches": 3,
+   "won": 1
+  },
+  {
+   "seed": 6129,
+   "cup_win": 0,
+   "matches": 4,
+   "won": 2
+  },
+  {
+   "seed": 6130,
+   "cup_win": 0,
+   "matches": 5,
+   "won": 3
+  },
+  {
+   "seed": 6131,
+   "cup_win": 0,
+   "matches": 3,
+   "won": 1
+  },
+  {
+   "seed": 6132,
+   "cup_win": 0,
+   "matches": 5,
+   "won": 4
+  },
+  {
+   "seed": 6133,
+   "cup_win": 0,
+   "matches": 4,
+   "won": 2
+  },
+  {
+   "seed": 6134,
+   "cup_win": 0,
+   "matches": 5,
+   "won": 3
+  },
+  {
+   "seed": 6135,
+   "cup_win": 0,
+   "matches": 3,
+   "won": 1
+  },
+  {
+   "seed": 6136,
+   "cup_win": 0,
+   "matches": 5,
+   "won": 4
+  },
+  {
+   "seed": 6137,
+   "cup_win": 0,
+   "matches": 3,
+   "won": 1
+  },
+  {
+   "seed": 6138,
+   "cup_win": 1,
+   "matches": 5,
+   "won": 5
+  },
+  {
+   "seed": 6139,
+   "cup_win": 0,
+   "matches": 3,
+   "won": 1
+  },
+  {
+   "seed": 6140,
+   "cup_win": 0,
+   "matches": 4,
+   "won": 3
+  },
+  {
+   "seed": 6141,
+   "cup_win": 0,
+   "matches": 3,
+   "won": 1
+  },
+  {
+   "seed": 6142,
+   "cup_win": 0,
+   "matches": 5,
+   "won": 4
+  },
+  {
+   "seed": 6143,
+   "cup_win": 1,
+   "matches": 5,
+   "won": 4
+  },
+  {
+   "seed": 6144,
+   "cup_win": 0,
+   "matches": 4,
+   "won": 3
+  },
+  {
+   "seed": 6145,
+   "cup_win": 1,
+   "matches": 5,
+   "won": 4
+  },
+  {
+   "seed": 6146,
+   "cup_win": 1,
+   "matches": 5,
+   "won": 4
+  },
+  {
+   "seed": 6147,
+   "cup_win": 0,
+   "matches": 3,
+   "won": 0
+  },
+  {
+   "seed": 6148,
+   "cup_win": 0,
+   "matches": 3,
+   "won": 1
+  },
+  {
+   "seed": 6149,
+   "cup_win": 0,
+   "matches": 4,
+   "won": 2
+  },
+  {
+   "seed": 6150,
+   "cup_win": 1,
+   "matches": 5,
+   "won": 4
+  },
+  {
+   "seed": 6151,
+   "cup_win": 0,
+   "matches": 4,
+   "won": 2
+  },
+  {
+   "seed": 6152,
+   "cup_win": 0,
+   "matches": 4,
+   "won": 2
+  },
+  {
+   "seed": 6153,
+   "cup_win": 1,
+   "matches": 5,
+   "won": 4
+  },
+  {
+   "seed": 6154,
+   "cup_win": 0,
+   "matches": 3,
+   "won": 1
+  },
+  {
+   "seed": 6155,
+   "cup_win": 0,
+   "matches": 4,
+   "won": 2
+  },
+  {
+   "seed": 6156,
+   "cup_win": 0,
+   "matches": 3,
+   "won": 2
+  },
+  {
+   "seed": 6157,
+   "cup_win": 1,
+   "matches": 5,
+   "won": 4
+  },
+  {
+   "seed": 6158,
+   "cup_win": 0,
+   "matches": 3,
+   "won": 1
+  },
+  {
+   "seed": 6159,
+   "cup_win": 0,
+   "matches": 4,
+   "won": 3
+  },
+  {
+   "seed": 6160,
+   "cup_win": 0,
+   "matches": 5,
+   "won": 2
+  },
+  {
+   "seed": 6161,
+   "cup_win": 0,
+   "matches": 3,
+   "won": 1
+  },
+  {
+   "seed": 6162,
+   "cup_win": 1,
+   "matches": 5,
+   "won": 4
+  },
+  {
+   "seed": 6163,
+   "cup_win": 0,
+   "matches": 3,
+   "won": 1
+  },
+  {
+   "seed": 6164,
+   "cup_win": 0,
+   "matches": 5,
+   "won": 3
+  },
+  {
+   "seed": 6165,
+   "cup_win": 1,
+   "matches": 5,
+   "won": 4
+  },
+  {
+   "seed": 6166,
+   "cup_win": 0,
+   "matches": 5,
+   "won": 4
+  },
+  {
+   "seed": 6167,
+   "cup_win": 0,
+   "matches": 3,
+   "won": 2
+  },
+  {
+   "seed": 6168,
+   "cup_win": 0,
+   "matches": 3,
+   "won": 1
+  },
+  {
+   "seed": 6169,
+   "cup_win": 0,
+   "matches": 5,
+   "won": 3
+  },
+  {
+   "seed": 6170,
+   "cup_win": 0,
+   "matches": 5,
+   "won": 3
+  },
+  {
+   "seed": 6171,
+   "cup_win": 1,
+   "matches": 5,
+   "won": 5
+  },
+  {
+   "seed": 6172,
+   "cup_win": 0,
+   "matches": 5,
+   "won": 3
+  },
+  {
+   "seed": 6173,
+   "cup_win": 0,
+   "matches": 4,
+   "won": 2
+  },
+  {
+   "seed": 6174,
+   "cup_win": 0,
+   "matches": 3,
+   "won": 2
+  },
+  {
+   "seed": 6175,
+   "cup_win": 0,
+   "matches": 5,
+   "won": 4
+  },
+  {
+   "seed": 6176,
+   "cup_win": 0,
+   "matches": 3,
+   "won": 2
+  },
+  {
+   "seed": 6177,
+   "cup_win": 1,
+   "matches": 5,
+   "won": 4
+  },
+  {
+   "seed": 6178,
+   "cup_win": 0,
+   "matches": 5,
+   "won": 4
+  },
+  {
+   "seed": 6179,
+   "cup_win": 0,
+   "matches": 4,
+   "won": 2
+  },
+  {
+   "seed": 6180,
+   "cup_win": 0,
+   "matches": 3,
+   "won": 0
+  },
+  {
+   "seed": 6181,
+   "cup_win": 1,
+   "matches": 5,
+   "won": 4
+  },
+  {
+   "seed": 6182,
+   "cup_win": 0,
+   "matches": 5,
+   "won": 4
+  },
+  {
+   "seed": 6183,
+   "cup_win": 0,
+   "matches": 3,
+   "won": 2
+  },
+  {
+   "seed": 6184,
+   "cup_win": 0,
+   "matches": 4,
+   "won": 2
+  },
+  {
+   "seed": 6185,
+   "cup_win": 0,
+   "matches": 3,
+   "won": 2
+  },
+  {
+   "seed": 6186,
+   "cup_win": 1,
+   "matches": 5,
+   "won": 5
+  },
+  {
+   "seed": 6187,
+   "cup_win": 0,
+   "matches": 4,
+   "won": 2
+  },
+  {
+   "seed": 6188,
+   "cup_win": 0,
+   "matches": 4,
+   "won": 2
+  },
+  {
+   "seed": 6189,
+   "cup_win": 0,
+   "matches": 3,
+   "won": 1
+  },
+  {
+   "seed": 6190,
+   "cup_win": 0,
+   "matches": 5,
+   "won": 4
+  },
+  {
+   "seed": 6191,
+   "cup_win": 0,
+   "matches": 3,
+   "won": 1
+  },
+  {
+   "seed": 6192,
+   "cup_win": 0,
+   "matches": 4,
+   "won": 2
+  },
+  {
+   "seed": 6193,
+   "cup_win": 0,
+   "matches": 3,
+   "won": 0
+  },
+  {
+   "seed": 6194,
+   "cup_win": 0,
+   "matches": 4,
+   "won": 2
+  },
+  {
+   "seed": 6195,
+   "cup_win": 0,
+   "matches": 3,
+   "won": 1
+  },
+  {
+   "seed": 6196,
+   "cup_win": 0,
+   "matches": 3,
+   "won": 1
+  },
+  {
+   "seed": 6197,
+   "cup_win": 1,
+   "matches": 5,
+   "won": 4
+  },
+  {
+   "seed": 6198,
+   "cup_win": 0,
+   "matches": 5,
+   "won": 3
+  },
+  {
+   "seed": 6199,
+   "cup_win": 0,
+   "matches": 3,
+   "won": 1
+  }
+ ]
+}

@@ -34,13 +34,14 @@ image = (
 volume = modal.Volume.from_name("halo-runs", create_if_missing=True, version=2)
 
 
-@app.function(image=image, cpu=64, memory=131072, volumes={"/mnt/halo": volume}, timeout=6 * 3600)
+@app.function(image=image, cpu=32, memory=65536, volumes={"/mnt/halo": volume}, timeout=6 * 3600)
 def generate(tag: str, cups: int, seed0: int, workers: int, sample_rate: float, rank_v: int,
              confirm: int, search_share: float, teams: str, from_traces: str, value_model: str,
              retain_from: str, retain_max: int) -> dict:
     import json
     import os
     import subprocess
+    import time
 
     out = f"/mnt/halo/exit/{tag}"
     os.makedirs(out, exist_ok=True)
@@ -64,10 +65,15 @@ def generate(tag: str, cups: int, seed0: int, workers: int, sample_rate: float, 
         cmd += ["--retain-from", retain_from, "--retain-max", str(retain_max)]
 
     proc = subprocess.Popen(cmd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    last_commit = time.time()
     with open(f"{out}.log", "w") as log:
         for line in proc.stdout:
             log.write(line)
+            log.flush()
             print(line, end="", flush=True)
+            if time.time() - last_commit > 120:
+                volume.commit()
+                last_commit = time.time()
     rc = proc.wait()
     volume.commit()
     if rc:
@@ -76,7 +82,7 @@ def generate(tag: str, cups: int, seed0: int, workers: int, sample_rate: float, 
 
 
 @app.local_entrypoint()
-def main(tag: str = "round1", cups: int = 480, seed0: int = 2000, workers: int = 64,
+def main(tag: str = "round1", cups: int = 480, seed0: int = 2000, workers: int = 32,
          sample_rate: float = 0.45, rank_v: int = 24, confirm: int = 200, search_share: float = 0.60,
          teams: str = "IND,ENG,WI,BAN,AFG,USA", from_traces: str = "", value_model: str = "",
          retain_from: str = "", retain_max: int = 2500):
