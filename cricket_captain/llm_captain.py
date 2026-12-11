@@ -791,6 +791,7 @@ def main():
     ap.add_argument("--request-seed", type=int, help="seed sent with every request")
     ap.add_argument("--cups", type=int, default=10)
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--human", default="IND", help="team short code captained by the policy (default IND)")
     ap.add_argument("--trace", help="write every decision (prompt, reply, action) to this JSONL file")
     ap.add_argument("--confirm-spend", action="store_true", help="required for --policy chat (paid API calls)")
     ap.add_argument("--replay", help="re-run the cups of a recorded trace (no model calls) and check every prompt")
@@ -824,7 +825,7 @@ def main():
         pathlib.Path(out).mkdir(parents=True, exist_ok=True)
         policy.progress = open(pathlib.Path(out) / "progress.txt", "w", buffering=1)
     summary, trace = run_cups(policy, a.cups, a.seed, out_dir=out, run_meta={"run_id": run_id},
-                              win_chance=a.win_chance)
+                              win_chance=a.win_chance, human=a.human)
     summary["seconds"] = round(time.time() - t0, 1)
     print(f"run folder: {out}")
     print(json.dumps(summary, indent=2))

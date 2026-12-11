@@ -114,12 +114,12 @@ def evaluate(model: str, name: str, seeds: list, reasoning: bool, limit: int, wo
 
 @app.function(image=image, gpu="H100", cpu=32, memory=65536, volumes={"/mnt/halo": volume}, timeout=6 * 3600)
 def cups(model: str, name: str, reasoning: bool, seed: int, n_cups: int, workers: int, temperature: float,
-         loras: dict | None = None, tag: str = "", plays: int = 1) -> dict:
+         loras: dict | None = None, tag: str = "", plays: int = 1, humans: str = "IND") -> dict:
     """Every served captain plays the same World Cups (seeds seed..seed+n_cups-1, synced dice), each `plays`
-    times with request seed 0..plays-1 (self-play: temperature 1, plays > 1), split into `workers` processes per
-    captain, all against one server. Cups already on the Volume are skipped, so a rerun resumes. Run it with
-    `modal run --detach`: results stay on the Volume (cups/<tag>/) if the local client drops.
-    Returns {served name: [run manifests]}."""
+    times with request seed 0..plays-1 (self-play: temperature 1, plays > 1), across one or more `humans`
+    (comma-separated team codes, e.g. 'IND,SA'), split into `workers` processes per captain, all against one server.
+    Cups already on the Volume are skipped, so a rerun resumes. Run it with `modal run --detach`: results stay
+    on the Volume (cups/<tag>/) if the local client drops. Returns {served key: [run manifests]}."""
     import shlex
     import subprocess
     import time
@@ -127,27 +127,33 @@ def cups(model: str, name: str, reasoning: bool, seed: int, n_cups: int, workers
     server, cmd = _serve(model, name, reasoning, loras)
     env = _cricket_env()
     served = [name] + list(loras or {})          # the served model itself, then each adapter over it
+    human_list = [h.strip() for h in humans.split(",") if h.strip()] or ["IND"]
+    multi_human = len(human_list) > 1 or human_list[0] != "IND"
     root = Path("/mnt/halo/cups") / (tag or "run")
     seeds = list(range(seed, seed + n_cups))
     units = [(k, s) for k in range(plays) for s in seeds]
 
-    def folder(m, k, s):
-        return root / m / (f"play{k}" if plays > 1 else "") / f"cup{s}"
+    def slot_name(m, h):
+        return f"{m}-{h}" if multi_human else m
+
+    def folder(m, h, k, s):
+        return root / slot_name(m, h) / (f"play{k}" if plays > 1 else "") / f"cup{s}"
 
     procs, t0 = [], time.time()
-    for m in served:
+    slots = [(m, h) for m in served for h in human_list]
+    per_slot_workers = max(1, workers // max(1, len(human_list)))
+    for m, h in slots:
         for k in range(plays):
-            folder(m, k, seed).parent.mkdir(parents=True, exist_ok=True)
-        todo = [(k, s) for k, s in units if not (folder(m, k, s) / "manifest.json").exists()]   # resume
-        print(f"{m}: {len(units) - len(todo)} of {len(units)} cups already played", flush=True)
-        for chunk in filter(None, (todo[i::workers] for i in range(workers))):
-            # one process per worker, playing its cups one after another; a failed cup does not stop the rest
+            folder(m, h, k, seed).parent.mkdir(parents=True, exist_ok=True)
+        todo = [(k, s) for k, s in units if not (folder(m, h, k, s) / "manifest.json").exists()]   # resume
+        print(f"{slot_name(m, h)}: {len(units) - len(todo)} of {len(units)} cups already played", flush=True)
+        for chunk in filter(None, (todo[i::per_slot_workers] for i in range(per_slot_workers))):
             script = "; ".join(
                 shlex.join(["python3", "-m", "cricket_captain.llm_captain", "--policy", "chat", "--confirm-spend",
                             "--model", m, "--base-url", "http://localhost:8000/v1", "--key-env", "NO_KEY",
                             "--effort", "low" if reasoning else "", "--temperature", str(temperature),
-                            "--request-seed", str(k), "--cups", "1", "--seed", str(s), "--win-chance", "0",
-                            "--out-dir", str(folder(m, k, s))]) + f" > {folder(m, k, s)}.log 2>&1"
+                            "--request-seed", str(k), "--cups", "1", "--seed", str(s), "--human", h,
+                            "--win-chance", "0", "--out-dir", str(folder(m, h, k, s))]) + f" > {folder(m, h, k, s)}.log 2>&1"
                 for k, s in chunk)
             procs.append(subprocess.Popen(["bash", "-c", script], cwd="/opt/cricket", env=env))
     for p in procs:
@@ -156,19 +162,20 @@ def cups(model: str, name: str, reasoning: bool, seed: int, n_cups: int, workers
     server.terminate()
     volume.commit()
     out = {}
-    for m in served:
-        out[m] = []
+    for m, h in slots:
+        key = slot_name(m, h)
+        out[key] = []
         for k, s in units:
-            path = folder(m, k, s) / "manifest.json"
+            path = folder(m, h, k, s) / "manifest.json"
             if not path.exists():
-                print(f"{m} play {k} cup {s} failed:\n" + Path(f"{folder(m, k, s)}.log").read_text()[-2000:],
+                print(f"{key} play {k} cup {s} failed:\n" + Path(f"{folder(m, h, k, s)}.log").read_text()[-2000:],
                       flush=True)
             else:
                 man = json.load(open(path))
                 man["play"] = k
-                man["served"] = {"name": m, "model": model, "adapter": (loras or {}).get(m), "command": cmd,
+                man["served"] = {"name": m, "human": h, "model": model, "adapter": (loras or {}).get(m), "command": cmd,
                                  "vllm_image": VLLM_IMAGE}
-                out[m].append(man)
+                out[key].append(man)
     return out
 
 
@@ -191,10 +198,10 @@ def main(model: str, name: str, seeds: str = "0,1,2", reasoning: bool = False, l
 
 @app.local_entrypoint()
 def cups_main(model: str, name: str, seed: int = 6000, n_cups: int = 100, reasoning: bool = False, workers: int = 16,
-              temperature: float = 0.0, lora: str = "", tag: str = "cups", plays: int = 1):
+              temperature: float = 0.0, lora: str = "", tag: str = "cups", plays: int = 1, humans: str = "IND"):
     """modal run cricket_captain/train/modal_eval.py::cups_main --model ... --name ... [--lora a=dir,b=dir]"""
     loras = dict(item.split("=", 1) for item in lora.split(",")) if lora else None
-    results = cups.remote(model, name, reasoning, seed, n_cups, workers, temperature, loras, tag, plays)
+    results = cups.remote(model, name, reasoning, seed, n_cups, workers, temperature, loras, tag, plays, humans)
     local = PKG / "results" / "cups" / tag
     local.mkdir(parents=True, exist_ok=True)
     for m, mans in results.items():
@@ -218,9 +225,9 @@ def cups_main(model: str, name: str, seed: int = 6000, n_cups: int = 100, reason
 
 @app.local_entrypoint()
 def cups_spawn(model: str, name: str, seed: int = 6000, n_cups: int = 100, reasoning: bool = False, workers: int = 16,
-               temperature: float = 0.0, lora: str = "", tag: str = "cups", plays: int = 1):
+               temperature: float = 0.0, lora: str = "", tag: str = "cups", plays: int = 1, humans: str = "IND"):
     """Start the cups job and return at once; with `modal run --detach` it runs to the end in the cloud whatever
     happens to this client. Results are read from the Volume (cups/<tag>/) afterwards (cup_compare.py)."""
     loras = dict(item.split("=", 1) for item in lora.split(",")) if lora else None
-    call = cups.spawn(model, name, reasoning, seed, n_cups, workers, temperature, loras, tag, plays)
-    print(f"spawned cups job {call.object_id} (tag {tag})")
+    call = cups.spawn(model, name, reasoning, seed, n_cups, workers, temperature, loras, tag, plays, humans)
+    print(f"spawned cups job {call.object_id} (tag {tag}, humans {humans})")

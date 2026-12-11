@@ -44,7 +44,7 @@ volume = modal.Volume.from_name("halo-runs", create_if_missing=True, version=2)
 @app.function(image=image, gpu="B200", memory=131072, volumes={"/mnt/halo": volume}, timeout=4 * 3600)
 # gpt-oss-20b is public, so no Hugging Face token is needed to download it.
 def train(run_name: str, attention_only: bool, max_steps: int, base_model: str = "", epochs: float = 0.0,
-          learning_rate: float = 0.0) -> int:
+          learning_rate: float = 0.0, volume_data_dir: str = "") -> int:
     import os
     import subprocess
 
@@ -56,8 +56,10 @@ def train(run_name: str, attention_only: bool, max_steps: int, base_model: str =
     # train and test splits from our files (test = the dev cups), so Halo evaluates on held-out cups
     from datasets import DatasetDict, load_dataset
     data_dir = f"/mnt/halo/data/{run_name}"
-    DatasetDict({"train": load_dataset("json", data_files="/data/cricket/train.jsonl", split="train"),
-                 "test": load_dataset("json", data_files="/data/cricket/dev.jsonl", split="train")}).save_to_disk(data_dir)
+    train_file = f"{volume_data_dir}/train.jsonl" if volume_data_dir else "/data/cricket/train.jsonl"
+    dev_file = f"{volume_data_dir}/dev.jsonl" if volume_data_dir else "/data/cricket/dev.jsonl"
+    DatasetDict({"train": load_dataset("json", data_files=train_file, split="train"),
+                 "test": load_dataset("json", data_files=dev_file, split="train")}).save_to_disk(data_dir)
     cfg["dataset"] = data_dir
     cfg["chat_template"] = "/workspace/jinja-templates/gpt-oss/gpt-oss-multiturn.jinja"
     cfg["output_dir"] = f"/mnt/halo/checkpoints/{run_name}"
@@ -84,11 +86,12 @@ def train(run_name: str, attention_only: bool, max_steps: int, base_model: str =
 
 @app.local_entrypoint()
 def main(run_name: str = "cricket-captain-gptoss-20b-sft-lora", attention_only: bool = False, max_steps: int = 0,
-         base_model: str = "", epochs: float = 0.0, learning_rate: float = 0.0, spawn: bool = False):
+         base_model: str = "", epochs: float = 0.0, learning_rate: float = 0.0, spawn: bool = False,
+         volume_data_dir: str = ""):
     if spawn:       # with `modal run --detach`: the run finishes in the cloud even if this client drops
-        call = train.spawn(run_name, attention_only, max_steps, base_model, epochs, learning_rate)
+        call = train.spawn(run_name, attention_only, max_steps, base_model, epochs, learning_rate, volume_data_dir)
         print(f"spawned training {call.object_id} ({run_name})")
         return
-    rc = train.remote(run_name, attention_only, max_steps, base_model, epochs, learning_rate)
+    rc = train.remote(run_name, attention_only, max_steps, base_model, epochs, learning_rate, volume_data_dir)
     if rc != 0:
         raise SystemExit(rc)

@@ -14,14 +14,15 @@ from cricket_captain.llm_captain import wilson
 
 
 def _from_run_folder(folder):
-    """Per-cup rows from a run folder's cups.jsonl (India's matches, wins, champion)."""
+    """Per-cup rows from a run folder's cups.jsonl (human side's matches, wins, champion)."""
     man = json.load(open(folder / "manifest.json"))
+    team = man["captain"].get("team", "IND")
     rows = []
     for line in open(folder / "cups.jsonl"):
         cup = json.loads(line)
-        ind = [m for m in cup["matches"].values() if m["human"]]
-        rows.append({"seed": cup["seed"], "cup_win": int(cup["champion"] == "IND"), "matches": len(ind),
-                     "won": sum(m["winner"] == "IND" for m in ind)})
+        ours = [m for m in cup["matches"].values() if m["human"]]
+        rows.append({"seed": cup["seed"], "cup_win": int(cup["champion"] == team), "matches": len(ours),
+                     "won": sum(m["winner"] == team for m in ours)})
     label = man["captain"]["label"]
     return ("AI captain (rules)" if "RulesPolicy" in label else label), rows, man["summary"].get("invalid_rate", 0.0)
 

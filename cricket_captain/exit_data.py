@@ -210,6 +210,65 @@ def _worker(job):
     return examples
 
 
+class TraceRelabeller(L.ReplayPolicy):
+    """Replays a model's recorded cup and labels sampled positions using the model's own call as anchor."""
+
+    def __init__(self, team, cup_seed, trace_records, rng, examples, vmodel, sample_rate=SAMPLE,
+                 rank_v=RANK_V, confirm=CONFIRM):
+        super().__init__(trace_records, strict=True)
+        self.team, self.cup_seed, self.rng = team, cup_seed, rng
+        self.examples, self.vmodel = examples, vmodel
+        self.sample_rate, self.rank_v, self.confirm = sample_rate, rank_v, confirm
+
+    def __call__(self, messages, ctx):
+        rec = self.records[self.i]
+        kind = ctx["kind"]
+        if kind in ("bowling", "batting", "new_batter") and self.rng.random() < self.sample_rate:
+            m = ctx["match"]
+            snap = m.clone()
+            anchor = DQ.actual_action(rec, snap)
+            tag = f"exr2:{self.team}:{self.cup_seed}:{self.i}"
+            target, info = label_moment(snap, self.team, kind, self.vmodel, tag, anchor=anchor,
+                                        rank_v=self.rank_v, confirm=self.confirm)
+            if target is not None:
+                inn = m.inn
+                self.examples.append({
+                    "prompt": [dict(x) for x in messages] + [{"role": "assistant", "content": SD.reply_for(kind, target, snap)}],
+                    "meta": {"cup_seed": self.cup_seed, "team": self.team, "behaviour": "on_policy",
+                             "kind": kind, "innings": inn.number, "over": inn.over_number, "ball": inn.legal,
+                             "score": [inn.runs, inn.wickets], "target_runs": inn.target,
+                             "model_valid": bool(rec.get("valid")), **info},
+                })
+        elif kind in ("xi", "toss") and rec.get("valid"):
+            self.examples.append({
+                "prompt": [dict(x) for x in messages] + [{"role": "assistant", "content": rec["reply"]}],
+                "meta": {"cup_seed": self.cup_seed, "team": self.team, "behaviour": "on_policy",
+                         "kind": kind, "fixture": rec.get("fixture"), "source": "anchor"},
+            })
+        return super().__call__(messages, ctx)
+
+
+def _trace_worker(cup_dir_str):
+    cup_dir = pathlib.Path(cup_dir_str)
+    man = json.load(open(cup_dir / "manifest.json"))
+    team = man["captain"].get("team", "IND")
+    cup_seed = int(man["seeds"][0])
+    trace = L.load_decisions(cup_dir / "decisions.jsonl.gz")
+    rng = random.Random(f"exitr2:{team}:{cup_seed}")
+    examples = []
+    pol = TraceRelabeller(team, cup_seed, trace, rng, examples, _WORK["vmodel"],
+                          sample_rate=_WORK["sample_rate"], rank_v=_WORK["rank_v"], confirm=_WORK["confirm"])
+    L.run_cups(pol, cups=1, seed=cup_seed, human=team)
+    return examples
+
+
+def _load_existing(folder):
+    folder = pathlib.Path(folder)
+    rows = [json.loads(l) for l in open(folder / "train.jsonl")]
+    metas = [json.loads(l) for l in gzip.open(folder / "labels_train.jsonl.gz", "rt")]
+    return [{"prompt": r["prompt"], "meta": m} for r, m in zip(rows, metas)]
+
+
 def _user_text(prompt):
     return next(m["content"] for m in prompt if m["role"] == "user")
 
@@ -277,6 +336,9 @@ def main():
     ap.add_argument("--confirm", type=int, default=CONFIRM)
     ap.add_argument("--search-share", type=float, default=0.60)
     ap.add_argument("--value-model", help="path to saved value_model.json (fits a fresh one if omitted)")
+    ap.add_argument("--from-traces", help="Round-2 mode: directory containing cup<seed>/manifest.json + decisions.jsonl.gz")
+    ap.add_argument("--retain-from", help="optional prior exit_data folder whose confirmed search/dev rows to retain")
+    ap.add_argument("--retain-max", type=int, default=2000, help="max retained rows from --retain-from")
     ap.add_argument("--out", default=str(DEFAULT_OUT))
     args = ap.parse_args()
 
@@ -291,17 +353,36 @@ def main():
         vmodel.save(out / "value_model.json")
 
     _WORK.update(vmodel=vmodel, sample_rate=args.sample_rate, rank_v=args.rank_v, confirm=args.confirm)
-    jobs = [(args.seed0 + i, args.teams[i % len(args.teams)]) for i in range(args.cups)]
     t0 = time.time()
-    if args.workers > 1:
-        with mp.get_context("fork").Pool(args.workers) as pool:
-            parts = []
-            for i, part in enumerate(pool.imap(_worker, jobs, chunksize=1), 1):
-                parts.append(part)
-                if i % max(1, len(jobs) // 10) == 0 or i == len(jobs):
-                    print(f"cup {i}/{len(jobs)} done, {round(time.time() - t0)}s", flush=True)
+    if args.from_traces:
+        trace_root = pathlib.Path(args.from_traces)
+        cup_dirs = sorted(str(p.parent) for p in trace_root.rglob("manifest.json")
+                          if (p.parent / "decisions.jsonl.gz").exists())
+        if not cup_dirs:
+            ap.error(f"no cup traces found under {trace_root}")
+        print(f"relabeling {len(cup_dirs)} on-policy cups from {trace_root}", flush=True)
+        if args.workers > 1:
+            with mp.get_context("fork").Pool(args.workers) as pool:
+                parts = []
+                for i, part in enumerate(pool.imap(_trace_worker, cup_dirs, chunksize=1), 1):
+                    parts.append(part)
+                    if i % max(1, len(cup_dirs) // 10) == 0 or i == len(cup_dirs):
+                        print(f"trace cup {i}/{len(cup_dirs)} done, {round(time.time() - t0)}s", flush=True)
+        else:
+            parts = [_trace_worker(d) for d in cup_dirs]
+        jobs_n = len(cup_dirs)
     else:
-        parts = [_worker(j) for j in jobs]
+        jobs = [(args.seed0 + i, args.teams[i % len(args.teams)]) for i in range(args.cups)]
+        jobs_n = len(jobs)
+        if args.workers > 1:
+            with mp.get_context("fork").Pool(args.workers) as pool:
+                parts = []
+                for i, part in enumerate(pool.imap(_worker, jobs, chunksize=1), 1):
+                    parts.append(part)
+                    if i % max(1, len(jobs) // 10) == 0 or i == len(jobs):
+                        print(f"cup {i}/{len(jobs)} done, {round(time.time() - t0)}s", flush=True)
+        else:
+            parts = [_worker(j) for j in jobs]
 
     all_ex = [ex for part in parts for ex in part]
     raw_train, raw_dev = [], []
@@ -310,6 +391,18 @@ def main():
             raw_dev.append(ex)
         else:
             raw_train.append(ex)
+
+    if args.retain_from:
+        prev = _load_existing(args.retain_from)
+        rng_ret = random.Random(7)
+        if len(prev) > args.retain_max:
+            prev = rng_ret.sample(prev, args.retain_max)
+        raw_train.extend(prev)
+        prev_dev_path = pathlib.Path(args.retain_from) / "dev.jsonl"
+        if not raw_dev and prev_dev_path.exists():
+            prev_dev_meta = [json.loads(l) for l in gzip.open(pathlib.Path(args.retain_from) / "labels_dev.jsonl.gz", "rt")]
+            raw_dev = [{"prompt": json.loads(l)["prompt"], "meta": m}
+                       for l, m in zip(open(prev_dev_path), prev_dev_meta)]
 
     eval_prompts = set()
     eval_file = HERE / "results" / "eval" / "moments.jsonl"
@@ -332,9 +425,10 @@ def main():
     search_gains = [float(ex["meta"]["gain_over_anchor"]) for ex in train_rows if ex["meta"].get("source") == "search"]
     summary = {
         "created_at": records.now(),
-        "cups": args.cups,
-        "teams": args.teams,
-        "seeds": [args.seed0, args.seed0 + args.cups - 1],
+        "mode": "from_traces" if args.from_traces else "fresh_cups",
+        "cups": jobs_n,
+        "teams": args.teams if not args.from_traces else sorted({ex["meta"]["team"] for ex in all_ex}),
+        "seeds": [args.seed0, args.seed0 + args.cups - 1] if not args.from_traces else "from_traces",
         "sample_rate": args.sample_rate,
         "rank_v": args.rank_v,
         "confirm_rollouts": args.confirm,
