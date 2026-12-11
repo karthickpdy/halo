@@ -451,3 +451,121 @@ held-out policy loss 0.0119 -> 0.00057. Eval (temperature 0): +0.022 ± 0.048 po
 GRPO - SFT -0.004 ± 0.043; invalid replies 9.0% (SFT 0.0%), mostly corrupted names, repetition
 loops and broken JSON. Diagnosis in docs/results.md. Cost about $8-9 (longer than the 1.6 s/step
 smoke test suggested: steps averaged ~2.6 s, and eval passes took ~30 s each).
+
+## 2026-12-10 Offline GRPO, attempt 2: set-up
+
+Hypothesis: attempt 1 damaged formatting because nothing anchored the policy to SFT and the learning rate was
+high; within a group the 8 replies differ mostly in the player named, so pushing down below-average calls pushed
+down the tokens that spell those names. Expected: with a KL anchor and a lower rate, invalid replies stay near
+SFT's 0% and any gain in points per decision shows without the format cost.
+
+- `train/offline-grpo-gptoss-20b-lora-kl.yaml` (attempt 1's config is kept unchanged): `kl_beta: 0.05`;
+  LoRA on attention only (q/k/v/o, r 64), a plain PEFT adapter, so Halo scores the KL reference live with the
+  adapters disabled, which is the SFT model itself (native expert LoRA would need a second resident reference);
+  `learning_rate: 5.0e-06` (a quarter of attempt 1, the shipped offline GRPO recipes' rate); an adapter saved
+  every 100 steps, all kept. Same groups file (`rl/sft-k8/groups.jsonl`), seed and batch as attempt 1.
+- `train/modal_rl_train.py` takes `--config`; `train/modal_eval.py` takes `--lora name=dir,...` and serves the
+  adapters over the SFT checkpoint on one vLLM server (vLLM 0.32 loads GptOss PEFT adapters; sinks stayed live in
+  training, so no merge is needed), scoring each in turn.
+- Plan: one full run (estimate ~$9-11 on a B200: attempt 1 took 3,559 s at ~2.6 s/step, plus the live reference
+  forward), then the temperature-0 eval (3 seeds) on two checkpoints chosen from the training curves (~$2 each).
+  If no checkpoint beats SFT, SFT is the submitted model and both GRPO attempts go in the writeup as findings.
+- Setup checks re-run this session: origin private, base_commit in `competition`, branch descends from it,
+  public fork present. The competition tip moved to Halo 1.3.1 on Dec 9; our base_commit is on 1.3.0, so the
+  jobs keep the 1.3.0 images and no merge is needed.
+
+## 2026-12-10 Offline GRPO, attempt 2: result (done)
+
+Ran as planned (`train/offline-grpo-gptoss-20b-lora-kl.yaml`, Modal B200, 534 steps, about 30 minutes of
+training, about $10 with start-up and eval passes; adapters every 100 steps on the Volume). Held-out metrics at
+steps 50 / 150 / 300 / 534: eval loss 0.0174 / 0.0130 / 0.0088 / 0.0067; log-prob of positive-advantage replies
+-0.68 / -0.71 / -0.74 / -0.747; of negative-advantage replies, unclamped, -0.71 / -0.74 / -0.76 / -0.772;
+KL to SFT on positive replies 0.051 / 0.026 / 0.017 / 0.016. Reading: the falling loss came mostly from the
+min-log-prob floor ramping (the clamped negative log-prob is not the model's), not from the policy moving; the
+KL anchor kept the model next to SFT. Cup eval (300 cups, below): level with SFT, invalid replies 0%: the anchor
+fixed attempt 1's format damage but the per-call objective found little to learn. Per-decision eval of these
+adapters not run (spent on the cup eval instead).
+
+## 2026-12-10 Rethink: train on match results, not single calls (decision and plan)
+
+Srini questioned the set-up: the per-decision GRPO scores each call as "this call, then the rules captain plays
+the rest", from SFT's own samples, offline. It cannot learn multi-call plans, cannot find calls SFT never
+samples, and no match or cup result had been measured since training. Agreed plan:
+1. Cup eval: base, SFT and GRPO attempt 2 (final adapter) over 300 World Cups each (seeds 6000-6299, synced
+   dice, temperature 0), the AI captain on the same cups locally; paired cup-by-cup comparison
+   (`cup_compare.py`, bootstrap 95% intervals). `train/modal_eval.py::cups_main` runs many cups in parallel
+   against one vLLM server; `llm_captain.py` gained `--temperature` and `--request-seed`.
+2. Self-play (reward-filtered self-training, ReST/RAFT): play fresh cup seeds 8 times each at temperature 1
+   on synced dice; per India match, advantage = result - mean over the plays; each distinct (prompt, reply)
+   is credited with the summed advantage of the plays that made it (calls all plays made alike cancel);
+   positive ones become SFT rows (`selfplay_data.py`), mixed with SFT rows against format drift; SFT continues
+   from the current checkpoint (`train/modal_sft.py --base-model`). Repeat. Eval on the held-out cups.
+- Environmental GRPO (Halo's multi-turn RL with a rollout server) was considered: Halo supports custom
+  environments, but on Modal only unmerged community recipes exist (whitecircle/halo#447, #453), tested on
+  online GRPO, not environmental; judged too risky before the cutoff. Next step for the writeup.
+- Overnight authorization (Srini, 2026-12-10): up to $30 more of Modal spend, 2-3 runs, self-correcting, aim
+  for candidate models by morning. Modal's metered total at authorization: $30.19 this month (credits).
+- Self-play seeds: round 1 7000-7063, round 2 7100-7163 (apart from SFT 2000s, RL 3000s, eval moments 5000s,
+  baseline cups 1000s, cup eval 6000s).
+- Infra lesson (01:07 PT): a network drop on the laptop killed all three running Modal jobs (`modal run` stops
+  the app when its client fails, and `--detach` did not save a run whose local entrypoint was blocked on
+  `.remote()`). Fixes: the cups job resumes (skips cups whose run folder is complete); new launchers
+  `modal_eval.py::cups_spawn` and `modal_sft.py --spawn` start the job with `.spawn()` under `--detach` and exit,
+  so the job finishes in the cloud; results are read from the Volume. Kept the Mac awake for the night.
+  Cups completed before the drop were kept (SFT 246, GRPO 247, base 192 of 300), so the loss was ~25 min of
+  three containers.
+
+## 2026-12-10 Cup eval: base, SFT, GRPO attempt 2 and the AI captain over 300 World Cups
+
+Seeds 6000-6299, synced dice (every captain meets the same luck ball for ball), temperature 0, India captained
+from the Super 8; the rest of the field is the AI captain. Paired = cup by cup on the same seeds, bootstrap 95%.
+
+| Captain | Cups won | India matches won | Invalid replies |
+|---|---|---|---|
+| gpt-oss-20b base (low reasoning) | 34/300, 11.3% [8%-15%] | 665/1187, 56.0% [53%-59%] | 2.7% |
+| SFT | 67/300, 22.3% [18%-27%] | 795/1243, 64.0% [61%-67%] | 0.0% |
+| GRPO attempt 2 (final adapter) | 63/300, 21.0% [17%-26%] | 804/1247, 64.5% [62%-67%] | 0.0% |
+| AI captain (rules) | 73/300, 24.3% [20%-30%] | 803/1251, 64.2% [62%-67%] | 0.0% |
+
+- SFT v base, paired: cup wins +0.110 per cup [+0.053, +0.170], India matches won +0.433 per cup
+  [+0.250, +0.620]. Training doubled the cup-win rate and the result is well outside noise.
+- GRPO attempt 2 v SFT: cup wins -0.013 [-0.050, +0.027], matches +0.030 [-0.067, +0.127]: no difference,
+  as the per-decision eval suggested (the KL anchor kept it close to SFT; it did not damage formatting).
+- SFT v AI captain: cup wins -0.020, matches -0.027, both intervals span zero: SFT plays at the rules' level.
+  The target for self-play is above SFT and the rules.
+- Results: `results/cups/cups300/<captain>.json` (per cup); raw run folders (every decision and match) on the
+  Modal Volume under cups/cups300/. Cost about $11 for the three model captains (including a restart).
+
+## 2026-12-10 Self-play round 1: plays and selected data
+
+SFT played seeds 7000-7063, 8 plays each (request seeds 0-7) at temperature 1: 512 cups, 2,065 India match
+plays, India won 61.5% (temperature 1 plays a little worse than temperature 0's 64%). Of 313 matches played by
+two or more plays, 209 split (67%), 66 were won by every play, 38 lost by every play. 60,938 distinct
+(prompt, reply) calls in split matches; 34,985 had positive credit, but most of it small (a call in one
+winning play of a mostly-won match), so round 1 keeps credit > 0.4: 7,421 calls (bowling 3,200, batting
+3,157, new batter 825, XI 150, toss 89), plus 2,000 random SFT rows against format drift; 2 rows dropped as
+eval prompts. `results/selfplay/round1/stats.json`; the 27 MB train.jsonl stays out of git (Hugging Face later).
+Training: SFT from checkpoint-414, LoRA as in SFT, 1 epoch, learning rate 5e-5 (half the SFT rate).
+
+## 2026-12-10 Self-play round 1: result (no change) and diagnosis
+
+Round 1 (checkpoint-249: 249 steps, 11 minutes; dev loss 0.0496, SFT's was 0.0495) over the same 300 cups:
+22.0% cups [18%-27%], 63.6% India matches [61%-66%], invalid 0.0%. Paired with SFT: cup wins -0.003 per cup
+[-0.047, +0.040], matches won -0.010 [-0.113, +0.090]. No change.
+
+Diagnosis (free, from the plays): of 59,689 distinct prompts in split matches, only 864 (1.4%) were met by
+more than one play with different replies; 490 of those had an outcome gap (XI 187, bowling 128, toss 96,
+batting 54, new batter 25). Once plays diverge, every later position is unique to its play, so nearly all the
+credit was a whole match's result spread over positions never compared with an alternative. With match results
+carrying much reshuffled luck, round 1 amounted to imitating SFT's own samples: the expected outcome is no change.
+The design fault is the credit assignment, not the training settings, so pushing the same data harder (more
+epochs, higher rate) is not expected to help, and a round 2 from round 1 would repeat it.
+
+What would fix it: branching self-play, i.e. replay a position with different calls and let the model itself play
+on from each (per-decision credit with the model's own continuation), or environmental GRPO with a learned
+baseline. Both cost many more model calls per decision. Not started overnight: stopped spending at about $15 of
+the $30 authorized (Modal metered $45.35 at 11:30 PT v $30.19 at authorization) to let Srini choose.
+
+Candidates for the morning: SFT (checkpoint-414) is the model to submit: doubles the base's cup-win rate, 0%
+invalid, per-decision +0.026 v base -0.065 at temperature 0. GRPO attempt 2 and self-play round 1 are level with
+it and add nothing measurable.

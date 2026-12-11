@@ -1,0 +1,23 @@
+{
+  "plays_dir": "/private/tmp/claude-501/s/817017822107/scratchpad/vol/sp-r1/sft",
+  "min_score": 0.4,
+  "rows": 9421,
+  "selfplay_rows": 7421,
+  "mixed_sft_rows": 2000,
+  "share_of_groups_split": 0.668,
+  "india_match_win_rate": 0.615,
+  "groups": 352,
+  "matches": 2065,
+  "matches_won": 1270,
+  "groups_split": 209,
+  "distinct_calls": 60938,
+  "kept_xi": 150,
+  "kept_toss": 89,
+  "kept_batting": 3157,
+  "kept_new_batter": 825,
+  "kept_bowling": 3200,
+  "groups_all_won": 66,
+  "groups_all_lost": 38,
+  "dropped_eval_prompt": 1,
+  "groups_single_play": 39
+}

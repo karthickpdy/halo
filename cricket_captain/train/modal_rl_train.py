@@ -2,6 +2,8 @@
 
     modal run cricket_captain/train/modal_rl_train.py --groups rl/sft-k8/groups.jsonl
     modal run cricket_captain/train/modal_rl_train.py --groups ... --max-steps 10    # smoke test
+    modal run cricket_captain/train/modal_rl_train.py --config offline-grpo-gptoss-20b-lora-kl.yaml \
+        --run-name cricket-captain-gptoss-20b-grpo-kl                              # attempt 2: KL to SFT
 
 The groups file is on the Volume (written by modal_rl_data.py). Spends Modal credits: launch only when approved.
 """
@@ -22,7 +24,7 @@ from pathlib import Path
 import modal
 
 HERE = Path(__file__).resolve().parent
-CONFIG = HERE / "offline-grpo-gptoss-20b-lora.yaml"
+CONFIGS = ("offline-grpo-gptoss-20b-lora.yaml", "offline-grpo-gptoss-20b-lora-kl.yaml")
 DATA = HERE.parent / "results" / "sft"
 
 
@@ -35,14 +37,14 @@ image = (
           "PYTORCH_CUDA_ALLOC_CONF": "expandable_segments:True", "HF_HOME": "/mnt/halo/hf",
           "HF_DATASETS_CACHE": "/mnt/halo/hf/datasets", "TMPDIR": "/mnt/halo/tmp", "HALO_DATA_ROOT": "/mnt/halo",
           "HALO_IN_CONTAINER": "1"})
-    .add_local_file(str(CONFIG), "/data/cricket/grpo.yaml")
+    .add_local_dir(str(HERE), "/data/cricket", ignore=lambda p: p.name not in CONFIGS)
 )
 volume = modal.Volume.from_name("halo-runs", create_if_missing=True, version=2)
 
 
 @app.function(image=image, gpu="B200", memory=131072, volumes={"/mnt/halo": volume}, timeout=4 * 3600)
 # gpt-oss-20b is public, so no Hugging Face token is needed to download it.
-def train(run_name: str, groups: str, max_steps: int) -> int:
+def train(run_name: str, groups: str, max_steps: int, config: str) -> int:
     import json
     import os
     import subprocess
@@ -51,7 +53,7 @@ def train(run_name: str, groups: str, max_steps: int) -> int:
 
     for sub in ("hf", "hf/datasets", "tmp", "checkpoints", "data"):
         (Path("/mnt/halo") / sub).mkdir(parents=True, exist_ok=True)
-    cfg = yaml.safe_load(open("/data/cricket/grpo.yaml"))
+    cfg = yaml.safe_load(open(f"/data/cricket/{config}"))
     rows = [json.loads(line) for line in open(f"/mnt/halo/{groups}")]
     data = Path(f"/mnt/halo/data/{run_name}.jsonl")
     with open(data, "w") as f:           # Halo's three columns only
@@ -74,7 +76,10 @@ def train(run_name: str, groups: str, max_steps: int) -> int:
 
 
 @app.local_entrypoint()
-def main(groups: str = "rl/sft-k8/groups.jsonl", run_name: str = "cricket-captain-gptoss-20b-grpo-lora", max_steps: int = 0):
-    rc = train.remote(run_name, groups, max_steps)
+def main(groups: str = "rl/sft-k8/groups.jsonl", run_name: str = "cricket-captain-gptoss-20b-grpo-lora", max_steps: int = 0,
+         config: str = CONFIGS[0]):
+    if config not in CONFIGS:
+        raise SystemExit(f"--config must be one of {CONFIGS}")
+    rc = train.remote(run_name, groups, max_steps, config)
     if rc != 0:
         raise SystemExit(rc)

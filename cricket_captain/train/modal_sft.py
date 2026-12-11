@@ -4,6 +4,10 @@
     modal run cricket_captain/train/modal_sft.py --attention-only   # fallback if expert LoRA is refused at ep1
     modal run cricket_captain/train/modal_sft.py --max-steps 20     # smoke test: loads, trains 20 steps, saves
     CRICKET_SFT_TRAIN=<file> CRICKET_SFT_DEV=<file> modal run ...   # other files (e.g. a smoke-test set)
+    # a self-play round: the kept calls (selfplay_data.py), continuing from the previous round's checkpoint
+    CRICKET_SFT_TRAIN=cricket_captain/results/selfplay/round1/train.jsonl modal run cricket_captain/train/modal_sft.py \
+        --run-name cricket-captain-selfplay-r1 --epochs 1 --learning-rate 2e-5 \
+        --base-model /mnt/halo/checkpoints/cricket-captain-gptoss-20b-sft-lora/checkpoint-414
 
 The data (cricket_captain/results/sft/train.jsonl) is copied into the image; checkpoints go to the
 Modal Volume "halo-runs" under checkpoints/<run name>. Runs Halo 1.3.0 from the published image.
@@ -39,7 +43,8 @@ volume = modal.Volume.from_name("halo-runs", create_if_missing=True, version=2)
 
 @app.function(image=image, gpu="B200", memory=131072, volumes={"/mnt/halo": volume}, timeout=4 * 3600)
 # gpt-oss-20b is public, so no Hugging Face token is needed to download it.
-def train(run_name: str, attention_only: bool, max_steps: int) -> int:
+def train(run_name: str, attention_only: bool, max_steps: int, base_model: str = "", epochs: float = 0.0,
+          learning_rate: float = 0.0) -> int:
     import os
     import subprocess
 
@@ -56,6 +61,12 @@ def train(run_name: str, attention_only: bool, max_steps: int) -> int:
     cfg["dataset"] = data_dir
     cfg["chat_template"] = "/workspace/jinja-templates/gpt-oss/gpt-oss-multiturn.jinja"
     cfg["output_dir"] = f"/mnt/halo/checkpoints/{run_name}"
+    if base_model:              # self-play rounds continue from the previous round's checkpoint on the Volume
+        cfg["model_name_or_path"] = base_model
+    if epochs:
+        cfg["num_train_epochs"] = epochs
+    if learning_rate:
+        cfg["learning_rate"] = learning_rate
     if attention_only:
         cfg["lora_target_modules"] = "q_proj,k_proj,v_proj,o_proj"
         cfg.pop("merge_expert_lora_on_save", None)
@@ -72,7 +83,12 @@ def train(run_name: str, attention_only: bool, max_steps: int) -> int:
 
 
 @app.local_entrypoint()
-def main(run_name: str = "cricket-captain-gptoss-20b-sft-lora", attention_only: bool = False, max_steps: int = 0):
-    rc = train.remote(run_name, attention_only, max_steps)
+def main(run_name: str = "cricket-captain-gptoss-20b-sft-lora", attention_only: bool = False, max_steps: int = 0,
+         base_model: str = "", epochs: float = 0.0, learning_rate: float = 0.0, spawn: bool = False):
+    if spawn:       # with `modal run --detach`: the run finishes in the cloud even if this client drops
+        call = train.spawn(run_name, attention_only, max_steps, base_model, epochs, learning_rate)
+        print(f"spawned training {call.object_id} ({run_name})")
+        return
+    rc = train.remote(run_name, attention_only, max_steps, base_model, epochs, learning_rate)
     if rc != 0:
         raise SystemExit(rc)

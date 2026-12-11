@@ -245,11 +245,62 @@ spell that player's name; with no KL anchor and a high learning rate, the model 
 names. Next attempt: KL to the SFT model, a lower learning rate, attention-only LoRA, and
 checkpoints every 100 steps.
 
-## Planned next (not yet done)
+### Offline GRPO, second attempt (done 2026-12-10): format fixed, no gain
 
-- A larger results run (about 20 cups per model) for the headline cup-win and match-win rates.
-- Training beyond SFT: GRPO rewarded by the same paired comparison, so the model learns which of
-  its own departures from the rules pay; the same measurements after it.
+Same data, with a KL anchor to the SFT model (0.05), LoRA on attention only (so the anchor is the SFT
+model itself), learning rate 5e-6, 534 steps. Invalid replies stayed at 0%, but the policy barely moved
+(KL to SFT on good replies 0.016 at the end) and it plays level with SFT over 300 World Cups (below).
+
+## Results over 300 World Cups (done 2026-12-10)
+
+Per-decision scores measure calls; the question that matters is whether a captain wins more. Every captain
+below captained India through the same 300 World Cups (seeds 6000-6299) on synced dice, so each met the same
+luck ball for ball; replies at temperature 0; the other sides captained by the AI captain.
+
+| Captain | Cups won (95% CI) | India matches won (95% CI) | Invalid replies |
+|---|---|---|---|
+| gpt-oss-20b base (low reasoning) | 34/300, 11.3% (8%-15%) | 665/1187, 56.0% (53%-59%) | 2.7% |
+| **SFT gpt-oss-20b** | **67/300, 22.3% (18%-27%)** | **795/1243, 64.0% (61%-67%)** | **0.0%** |
+| GRPO, second attempt | 63/300, 21.0% (17%-26%) | 804/1247, 64.5% (62%-67%) | 0.0% |
+| Self-play, round 1 | 66/300, 22.0% (18%-27%) | 792/1246, 63.6% (61%-66%) | 0.0% |
+| AI captain (hand-written rules) | 73/300, 24.3% (20%-30%) | 803/1251, 64.2% (62%-67%) | 0.0% |
+
+Paired cup by cup (mean difference per cup, bootstrap 95% interval):
+
+| | Cup wins | India matches won |
+|---|---|---|
+| SFT - base | +0.110 (+0.053, +0.170) | +0.433 (+0.250, +0.620) |
+| GRPO second attempt - SFT | -0.013 (-0.053, +0.027) | +0.030 (-0.073, +0.127) |
+| Self-play round 1 - SFT | -0.003 (-0.047, +0.040) | -0.010 (-0.113, +0.090) |
+| AI captain - SFT | +0.020 (-0.027, +0.067) | +0.027 (-0.097, +0.157) |
+
+### What this shows
+
+1. **SFT doubles the base model's cup-win rate** (11% to 22%) and wins 8 more matches in 100; both are
+   well outside noise. It also removes invalid replies entirely. This is the trained model.
+2. **SFT plays at the level of the hand-written rules**, not above them.
+3. **Neither method beyond SFT moved it.** Per-call GRPO optimizes one call with the rules captain playing
+   the rest, from SFT's own samples; anchored, it stayed next to SFT. Self-play learned from whole-match
+   results, but its credit assignment failed (below).
+
+## Self-play, round 1 (done 2026-12-10): why it did not help
+
+Reward-filtered self-training (as in ReST/RAFT): SFT played 64 fresh World Cups 8 times each at temperature
+1 on synced dice (2,065 India match plays). For each match, a play's advantage is its result minus the mean
+of the plays; each distinct (position, reply) was credited with the summed advantage of the plays that made
+it; 7,421 calls with credit above 0.4, plus 2,000 SFT rows, trained the SFT model for one epoch.
+
+67% of matches split (some plays won, some lost), so outcomes did vary. But only 864 of 59,689 positions
+(1.4%) were ever met by more than one play with different replies: once plays diverge, every later
+position is unique. Nearly all the credit was a whole match's result spread over positions never compared
+with an alternative, and match results carry much reshuffled luck, so the round amounted to imitating the
+model's own samples. Fixing it needs branching: replay a position with different calls and let the model
+itself play on from each, or environmental GRPO with a learned baseline. Both cost many more model calls
+per decision; they are the next step, not done here.
+
+Data: `results/cups/cups300/<captain>.json` (every cup), compared with
+`python3 -m cricket_captain.cup_compare cricket_captain/results/cups/cups300 --ref gpt-oss-20b-sft`;
+`results/selfplay/round1/stats.json`. Every decision and match of every cup is on the Modal Volume.
 
 ## Reproduce
 
@@ -259,4 +310,9 @@ python3 -m cricket_captain.decision_quality                   # the decision-qua
 python3 -m cricket_captain.llm_captain --replay cricket_captain/results/baseline/oss20b/decisions.jsonl.gz --cups 3 --seed 1000
 python3 -m cricket_captain.llm_captain --policy chat --model openai/gpt-oss-20b --cups 3 --seed 1000 \
     --env-file .env --confirm-spend                             # a new run folder in runs/ (paid API calls)
+python3 -m cricket_captain.llm_captain --policy rules --cups 300 --seed 6000 --win-chance 0   # AI captain, 300 cups
+python3 -m cricket_captain.cup_compare cricket_captain/results/cups/cups300 --ref gpt-oss-20b-sft
+# a model captain over the same 300 cups on Modal (vLLM on one H100), results on the Volume under cups/<tag>/
+modal run --detach cricket_captain/train/modal_eval.py::cups_spawn --model <checkpoint> --name <name> \
+    --seed 6000 --n-cups 300 --workers 32 --tag cups300
 ```

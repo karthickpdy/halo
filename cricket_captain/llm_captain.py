@@ -771,6 +771,8 @@ def main():
     ap.add_argument("--key-env", default="OPENROUTER_API_KEY")
     ap.add_argument("--env-file", help="read KEY=VALUE lines (e.g. the API key) from this file")
     ap.add_argument("--effort", default="low", help="reasoning effort for reasoning models ('' to omit)")
+    ap.add_argument("--temperature", type=float, default=1.0, help="sampling temperature (0: deterministic replies)")
+    ap.add_argument("--request-seed", type=int, help="seed sent with every request")
     ap.add_argument("--cups", type=int, default=10)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--trace", help="write every decision (prompt, reply, action) to this JSONL file")
@@ -795,7 +797,8 @@ def main():
                              f"roughly {a.cups * 4 * 50} calls). Re-run with --confirm-spend.")
         if a.env_file:
             load_env_file(a.env_file)
-        policy = ChatPolicy(a.model, a.base_url, a.key_env, reasoning_effort=a.effort or None)
+        policy = ChatPolicy(a.model, a.base_url, a.key_env, temperature=a.temperature,
+                            reasoning_effort=a.effort or None, seed=a.request_seed)
     else:
         policy = RulesPolicy() if a.policy == "rules" else RandomPolicy(a.seed)
     t0 = time.time()
