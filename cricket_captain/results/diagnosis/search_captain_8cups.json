@@ -1,0 +1,54 @@
+{
+ "captain": "search captain (100 playouts per candidate)",
+ "note": "stopped by Srini after 8 of 48 cups",
+ "per_cup": [
+  {
+   "seed": 6000,
+   "cup_win": 1,
+   "matches": 5,
+   "won": 5
+  },
+  {
+   "seed": 6001,
+   "cup_win": 1,
+   "matches": 5,
+   "won": 5
+  },
+  {
+   "seed": 6002,
+   "cup_win": 1,
+   "matches": 5,
+   "won": 5
+  },
+  {
+   "seed": 6003,
+   "cup_win": 0,
+   "matches": 5,
+   "won": 4
+  },
+  {
+   "seed": 6004,
+   "cup_win": 0,
+   "matches": 3,
+   "won": 1
+  },
+  {
+   "seed": 6005,
+   "cup_win": 0,
+   "matches": 5,
+   "won": 3
+  },
+  {
+   "seed": 6006,
+   "cup_win": 0,
+   "matches": 5,
+   "won": 3
+  },
+  {
+   "seed": 6007,
+   "cup_win": 0,
+   "matches": 5,
+   "won": 3
+  }
+ ]
+}

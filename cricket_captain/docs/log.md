@@ -616,3 +616,39 @@ Not run: spend stopped at Modal metered $55.02, $24.8 of the $30 authorized.
 
 Candidates: focus-sft checkpoint-648 (best measured, not significantly above SFT) and SFT checkpoint-414 (the
 established one). Both 0% invalid.
+
+## 2026-12-11 Diagnosis: why nothing beats the rules (Srini: "is there a problem in the simulator, reward or setup?")
+
+All CPU, no spend. Scripts kept with the results (`results/diagnosis/`).
+
+1. The simulator's levers matter. Same 300 cups (6000-6299): random legal calls win 26/300 cups (8.7%) and
+   566/1124 India matches (50.4%); the AI captain 24.3% / 64.2%; paired, random - rules = -0.79 matches per cup
+   [-0.99, -0.59]. Captaincy moves the match-win rate by 14 points between random and the rules.
+2. What 300 cups can detect. SFT's and the rules' matches won per cup correlate 0.64 on the same seeds (synced
+   dice pair them, but one different call reshuffles what follows). The paired difference has SD 1.14 matches
+   per cup, so the 95% interval on 300 cups is about ±0.13 matches per cup, about ±3 points of match-win rate;
+   80% power needs about +4.4 points. A per-decision gain like SFT's (+0.026 points over about 34 live calls a
+   match, under 1 point a match) is invisible to any cup eval we can afford.
+3. The SFT labels are real but inflated and too few. 396 positions from AI-captain cups on unused seeds
+   2600-2639; the training labeller run exactly as in training, then each label re-measured against the rules
+   call on 1,000 fresh synced playouts: 55 positions (14%) got a search label; claimed gain +4.93 points, retest
+   +1.98 ± 0.38 (45 of 55 positive). Cause: the labeller picks the best of the top 3 and tests it on the same
+   200 playouts (selection on the measuring sample), with SE about 2.2 points, against true gains of 1-2 points.
+4. The headroom above the rules is large and almost unused. At the 327 live positions (rules win chance 2-98%),
+   every candidate ranked on 300 playouts and the top one re-measured on 1,000 fresh ones (cross-fitted, no
+   selection bias): +0.69 ± 0.10 points per decision over the rules (bowling +0.69, batting +0.33, new batter
+   +1.93); the rules call is the best one at only 10% of positions; best minus worst candidate median 4.0
+   points. SFT's per-decision gain (+0.026) is about 4% of this. The labeller's "when unsure, play the rules
+   call" turned the 90% of positions where the rules call is not best into rules labels: SFT learned the rules.
+5. GRPO's groups (1,494 moments, SFT samples at temperature 1): 77% of sampled calls were the rules call (reward
+   exactly 0), 20% of groups had one distinct call (no signal), and where calls differed the median best-worst
+   gap was 1.17 points against a paired SE of about 0.8 points at 600 playouts. Little exploration and a reward
+   gap near its own noise: GRPO had almost nothing to learn from.
+6. Self-play round 1 (from the earlier entry): match-level credit, 1.4% of positions ever compared: noise.
+
+Not yet known: whether the per-decision headroom adds up over a match. Test running: a search captain (every
+candidate ranked on 100 playouts at every India decision, the AI captain otherwise) over cups 6000-6047.
+Search captain (stopped by Srini after 8 of 48 cups, about 18 minutes a cup per core): on cups 6000-6007 it won
+3/8 cups and 29/38 India matches (76%), the AI captain 1/8 and 20/34 (59%), search-focused SFT 2/8 and 22/35
+(63%), departing from the rules call at 70-90% of its decisions. Eight cups are too few for a conclusion; the
+direction agrees with the per-decision headroom. `results/diagnosis/search_captain_8cups.json`.
