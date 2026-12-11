@@ -45,7 +45,8 @@ volume = modal.Volume.from_name("halo-runs", create_if_missing=True, version=2)
 @app.function(image=image, gpu="B200", memory=131072, volumes={"/mnt/halo": volume}, timeout=4 * 3600)
 # gpt-oss-20b is public, so no Hugging Face token is needed to download it.
 def train(run_name: str, groups: str, max_steps: int, config: str, base_model: str = "",
-          learning_rate: float = 0.0, kl_beta: float = -1.0, epochs: float = 0.0) -> int:
+          learning_rate: float = 0.0, kl_beta: float = -1.0, epochs: float = 0.0,
+          grad_accum: int = 0, warmup_steps: int = -1, save_steps: int = 0) -> int:
     import json
     import os
     import subprocess
@@ -71,6 +72,13 @@ def train(run_name: str, groups: str, max_steps: int, config: str, base_model: s
         cfg["kl_beta"] = kl_beta
     if epochs:
         cfg["num_train_epochs"] = epochs
+    if grad_accum:
+        cfg["gradient_accumulation_steps"] = grad_accum
+    if warmup_steps >= 0:
+        cfg["warmup_steps"] = warmup_steps
+    if save_steps:
+        cfg["save_steps"] = save_steps
+        cfg["eval_steps"] = save_steps
     if max_steps:
         cfg["max_steps"] = max_steps
         cfg["save_steps"] = max_steps
@@ -87,13 +95,16 @@ def train(run_name: str, groups: str, max_steps: int, config: str, base_model: s
 @app.local_entrypoint()
 def main(groups: str = "rl/sft-k8/groups.jsonl", run_name: str = "cricket-captain-gptoss-20b-grpo-lora",
          max_steps: int = 0, config: str = CONFIGS[0], base_model: str = "", learning_rate: float = 0.0,
-         kl_beta: float = -1.0, epochs: float = 0.0, spawn: bool = False):
+         kl_beta: float = -1.0, epochs: float = 0.0, grad_accum: int = 0, warmup_steps: int = -1,
+         save_steps: int = 0, spawn: bool = False):
     if config not in CONFIGS:
         raise SystemExit(f"--config must be one of {CONFIGS}")
     if spawn:
-        call = train.spawn(run_name, groups, max_steps, config, base_model, learning_rate, kl_beta, epochs)
+        call = train.spawn(run_name, groups, max_steps, config, base_model, learning_rate, kl_beta, epochs,
+                           grad_accum, warmup_steps, save_steps)
         print(f"spawned GRPO training {call.object_id} ({run_name})")
         return
-    rc = train.remote(run_name, groups, max_steps, config, base_model, learning_rate, kl_beta, epochs)
+    rc = train.remote(run_name, groups, max_steps, config, base_model, learning_rate, kl_beta, epochs,
+                      grad_accum, warmup_steps, save_steps)
     if rc != 0:
         raise SystemExit(rc)

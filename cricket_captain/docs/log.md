@@ -842,3 +842,91 @@ Paired per-cup differences (bootstrap 95% CI, n=200):
     the submission checkpoint.
   - Exact Modal billing check on the dashboard; publishing checkpoints/datasets to Hugging Face and
     filling `competition/submission.yaml` await Srini's explicit authorization.
+
+
+## 2026-12-11 Confirmed-Tier Offline GRPO & 300-Cup Sealed Final Benchmark (`IND`, `SA`, `AUS`)
+
+Authorized by Srini (within the existing $30 Modal budget; estimated incremental spend ~$8.50, cumulative
+~$23.50 / $30; exact total to be verified on Modal billing). Simulator version: `7474f6e53f43f8a8`.
+
+### Confirmed-Tier Offline GRPO on top of `ExIt Round 2`
+
+Hypothesis: Earlier offline GRPO attempts failed because rewards were noisy (600-playout best–worst gaps near
+their own SE on the flat simulator) and attempt 1 lacked a KL anchor. On top of `ExIt Round 2`, using
+strict two-stage paired confirmation (`rl_preferences.confirmed_tiers()`, Stage-1 `n1=200` + independent
+Stage-2 `n2=300`, one-sided Bonferroni 95% lower bound > `0.5` win-prob pts, invalid replies ranked `-1`)
+with KL-anchored attention-only LoRA (`kl_beta=0.05`, `lr=5e-6`) should eliminate Monte Carlo reward noise
+and push down residual invalid/tactical mistakes without policy collapse.
+
+1. **Confirmed-Tier GRPO data (`exit_rl_data.py` + `train/modal_exit_rl.py`, `ap-jjLj9UUeEo76iWmy3Ar5Of`, 27 min):**
+   - 120 multi-team training cups (`IND,ENG,WI,BAN,AFG,USA`, `seeds 3200–3319`; `SA` and `AUS` 100% excluded)
+     produced `2,908` live moments. Sampled `K=8` replies per moment from `ExIt Round 2` (`checkpoint-177`) at
+     `T=0.9` on 1× H100 (6 min), then ran two-stage confirmation on 32 CPUs (`1,175 s`).
+   - Finding saved in `results/rl/exit-r2-confirmed/stats.json`: out of `2,908` moments, `2,750` had `≥2`
+     distinct legal replies and `2,320` entered Stage 2, yet only **`56` (1.9%)** had a nominal Stage-1 spread
+     `≥10` pts and only **`44` (1.5%)** passed strict Stage-2 tactical confirmation (`24` bowling, `11` new
+     batter, `9` batting). Another **`70` groups** caught rare invalid/hallucinated replies (e.g., wrong player
+     name or `"balance"` instead of `"balanced"`), yielding **`114` zero-noise informative groups**
+     (`70` `(-1,0)`, `41` `(0,1)`, `2` `(0,1,2)`, `1` `(-1,0,1)`).
+2. **Confirmed-Tier Offline GRPO training (`train/modal_rl_train.py`, `ap-ocVM1x051hQPBQA3YtQ7bi`, Modal B200, 12 min):**
+   - Config: `offline-grpo-gptoss-20b-lora-kl.yaml` (`kl_beta=0.05`, `loss_type=dapo`, `advantage_method=quantile_norm`,
+     attention-only PEFT LoRA `r=64`, `alpha=128` on `[q_proj, k_proj, v_proj, o_proj]`) anchored to
+     `/mnt/halo/checkpoints/cricket-captain-exit-r2/checkpoint-177`, `lr=5e-6`, `grad_accum=4`, `warmup_steps=5`,
+     `2.0` epochs (`432` optimizer steps over `108` train / `6` eval groups; `train_runtime=564.2 s`).
+   - Training/eval curve: `eval_loss` fell monotonically from `0.05254` (step 27) to **`0.03995`** (step 432);
+     `eval_negative/logps_mean` dropped 4× (`-0.1016 → -0.4025`); KL drift remained tiny (`eval_positive/kl_mean=0.00895`,
+     `eval_negative/kl_mean=0.01003` at step 432). Pre-committed to **`checkpoint-432`** solely from training/eval
+     curves before running any sealed test.
+
+### 100% Sealed Final Benchmark (`seeds 6200–6299`, 100 synced cups per team × 3 teams = 300 cups/captain)
+
+Fresh sealed seeds `6200–6299` never touched during data generation, SFT, RL, or dev selection; `T=0`, synced
+dice. Teams: **IND** (in-distribution), **SA** (100% unseen held-out), and **AUS** (100% unseen — never in
+train, dev, or prior evals). Modal eval apps: Base (`ap-WW6B8eA37jiwxrbCth0t9o`, low reasoning, 57 min),
+`ExIt Round 2` + `ExIt R2 + GRPO` served together in one H100 vLLM container via `--lora`
+(`ap-2yQWhKBanHP2NrSpz8SwvF`, 46 min). Local CPU `Rules` baseline (`0.0%` invalid). Zero missing cups across
+all 1,200 sealed runs. Compact summaries committed in `results/cups/sealed100/*.json`; full traces on Modal
+Volume `/cups/exit-sealed-100/`.
+
+#### Pooled All 3 Teams (300 Sealed World Cups: `IND + SA + AUS`)
+
+| Captain | Sealed Cups Won [Wilson 95% CI] | Sealed Matches Won [Wilson 95% CI] | Avg Invalid |
+|---|---|---|---|
+| `Base gpt-oss-20b` (low reasoning) | 47/300 (15.7% [12%–20%]) | 704/1200 (58.7% [56%–61%]) | 7.82% |
+| `AI captain (Rules)` | 68/300 (22.7% [18%–28%]) | 751/1222 (61.5% [59%–64%]) | 0.00% |
+| `ExIt Round 2` (`checkpoint-177`) | 118/300 (39.3% [34%–45%]) | 943/1316 (71.7% [69%–74%]) | 0.05% |
+| **`ExIt R2 + Confirmed-Tier GRPO` (`checkpoint-432`)** | **137/300 (45.7% [40%–51%])** | **976/1330 (73.4% [71%–76%])** | **0.02%** |
+
+Pooled paired per-cup differences (bootstrap 95% CI, `n=300`):
+- **`ExIt R2 + GRPO − Base`**: cup wins **`+0.300 [+0.237, +0.363]`** (2.9× Base), matches/cup **`+0.907 [+0.730, +1.083]`**
+- **`ExIt R2 + GRPO − Rules`**: cup wins **`+0.230 [+0.163, +0.293]`** (2.0× Rules), matches/cup **`+0.750 [+0.573, +0.930]`**
+- **`ExIt R2 + GRPO − ExIt Round 2`**: cup wins **`+0.063 [+0.000, +0.127]`** (`+19` cups), matches/cup `+0.110 [-0.047, +0.263]` (`+33` matches; positive on all 3 teams)
+
+#### Pooled 100% Unseen Teams Only (200 Sealed World Cups: `SA + AUS`)
+
+- `Base`: `24/200` (`12.0%`), `53.9%` matches | `Rules`: `37/200` (`18.5%`), `58.2%` matches | `ExIt Round 2`: `68/200` (`34.0%`), `67.7%` matches | **`ExIt R2 + GRPO`: `79/200` (`39.5% [33%–46%]`), `69.4%` matches**
+- Paired `ExIt R2 + GRPO − Base`: **`+0.275 [+0.200, +0.350]`** cups (3.3× Base), **`+0.955 [+0.755, +1.155]`** matches/cup
+- Paired `ExIt R2 + GRPO − Rules`: **`+0.210 [+0.130, +0.285]`** cups (2.1× Rules), **`+0.695 [+0.485, +0.905]`** matches/cup
+
+#### Per-Team Breakdown (100 Sealed World Cups Each, `seeds 6200–6299`)
+
+| Team | Captain | Cups Won [95% CI] | Matches Won [95% CI] | Invalid | Paired Cup Δ vs Rules / vs Base |
+|---|---|---|---|---|---|
+| **IND** (seen) | `Rules` | 31/100 (31.0% [23%–41%]) | 287/425 (67.5%) | 0.00% | — |
+| **IND** (seen) | `Base` | 23/100 (23.0% [16%–32%]) | 292/436 (67.0%) | 3.44% | — |
+| **IND** (seen) | `ExIt Round 2` | 50/100 (50.0% [40%–60%]) | 361/456 (79.2%) | 0.00% | `+19.0%` / `+27.0%` |
+| **IND** (seen) | **`ExIt R2 + GRPO`** | **58/100 (58.0% [48%–67%])** | **373/461 (80.9%)** | **0.00%** | **`+27.0% [+15,+39]` / `+35.0% [+22,+47]`** |
+| **SA** (unseen) | `Rules` | 18/100 (18.0% [12%–27%]) | 219/385 (56.9%) | 0.00% | — |
+| **SA** (unseen) | `Base` | 5/100 (5.0% [2%–11%]) | 159/354 (44.9%) | 7.30% | — |
+| **SA** (unseen) | `ExIt Round 2` | 28/100 (28.0% [20%–38%]) | 244/409 (59.7%) | 0.14% | `+10.0%` / `+23.0%` |
+| **SA** (unseen) | **`ExIt R2 + GRPO`** | **26/100 (26.0% [18%–35%])** | **248/408 (60.8%)** | **0.06%** | **`+8.0% [-3,+19]` / `+21.0% [+12,+30]`** |
+| **AUS** (unseen) | `Rules` | 19/100 (19.0% [12%–28%]) | 245/412 (59.5%) | 0.00% | — |
+| **AUS** (unseen) | `Base` | 19/100 (19.0% [12%–28%]) | 253/410 (61.7%) | 12.72% | — |
+| **AUS** (unseen) | `ExIt Round 2` | 40/100 (40.0% [31%–50%]) | 338/451 (74.9%) | 0.00% | `+21.0%` / `+21.0%` |
+| **AUS** (unseen) | **`ExIt R2 + GRPO`** | **53/100 (53.0% [43%–62%])** | **355/461 (77.0%)** | **0.01%** | **`+34.0% [+23,+45]` / `+34.0% [+22,+45]`** |
+
+### Verdict & Status
+- **Verified final model:** **`ExIt R2 + Confirmed-Tier GRPO`** (base `/mnt/halo/checkpoints/cricket-captain-exit-r2/checkpoint-177` + KL-anchored attention LoRA `/mnt/halo/checkpoints/cricket-captain-exit-r2-grpo/checkpoint-432`).
+- It wins **45.7%** of all 300 sealed World Cups (nearly **3× Base `15.7%`** and **2× hand-written Rules `22.7%`**), achieves **0.02%** average invalid rate (vs Base `7.82%`), improves match win rate over `ExIt Round 2` on **all three teams** (`IND 79.2% → 80.9%`, `SA 59.7% → 60.8%`, `AUS 74.9% → 77.0%`), cuts unseen-SA invalid rate more than in half (`0.14% → 0.06%`), and achieves a statistically significant `+13.0% [+1.0%, +25.0%]` cup-win lift over `ExIt Round 2` on completely unseen **Australia** (`40% → 53%`).
+- **Mechanistic explanation of the GRPO lift (first 15 sealed cups per team):** Base `gpt-oss-20b` almost never sets a `defensive` field (`0.3%–1.0%`) and spams `attack` batting (`51%–63%`). `ExIt Round 2` learned situational field/plan switching, but still over-deployed `attacking` fields (`33%–44%`) and risky `short` plans (`18%–31%`). Confirmed-Tier GRPO learned consistent **tactical restraint** across all three teams — doubling `defensive` field usage on IND (`9.4% → 19.4%`) and unseen AUS (`12.0% → 22.3%`), raising it on unseen SA (`25.6% → 37.0%`), trimming over-used `short` deliveries (`IND 30.9% → 23.0%`, `SA 18.3% → 9.5%`, `AUS 28.5% → 19.9%`), and shifting into `wide`/`mix` plans when batters are set.
+- **Draft kept local:** No remote push, Hugging Face model/dataset upload, or competition submission performed; awaiting Srini's explicit authorization to package, publish, and build the writeup/Space.
