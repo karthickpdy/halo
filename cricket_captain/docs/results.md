@@ -263,6 +263,7 @@ luck ball for ball; replies at temperature 0; the other sides captained by the A
 | **SFT gpt-oss-20b** | **67/300, 22.3% (18%-27%)** | **795/1243, 64.0% (61%-67%)** | **0.0%** |
 | GRPO, second attempt | 63/300, 21.0% (17%-26%) | 804/1247, 64.5% (62%-67%) | 0.0% |
 | Self-play, round 1 | 66/300, 22.0% (18%-27%) | 792/1246, 63.6% (61%-66%) | 0.0% |
+| Search-focused SFT | 75/300, 25.0% (20%-30%) | 829/1264, 65.6% (63%-68%) | 0.0% |
 | AI captain (hand-written rules) | 73/300, 24.3% (20%-30%) | 803/1251, 64.2% (62%-67%) | 0.0% |
 
 Paired cup by cup (mean difference per cup, bootstrap 95% interval):
@@ -272,6 +273,8 @@ Paired cup by cup (mean difference per cup, bootstrap 95% interval):
 | SFT - base | +0.110 (+0.053, +0.170) | +0.433 (+0.250, +0.620) |
 | GRPO second attempt - SFT | -0.013 (-0.053, +0.027) | +0.030 (-0.073, +0.127) |
 | Self-play round 1 - SFT | -0.003 (-0.047, +0.040) | -0.010 (-0.113, +0.090) |
+| Search-focused SFT - SFT | +0.027 (-0.020, +0.073) | +0.113 (-0.007, +0.237) |
+| Search-focused SFT - AI captain | +0.007 (-0.050, +0.060) | +0.087 (-0.047, +0.220) |
 | AI captain - SFT | +0.020 (-0.027, +0.067) | +0.027 (-0.097, +0.157) |
 
 ### What this shows
@@ -297,6 +300,19 @@ with an alternative, and match results carry much reshuffled luck, so the round 
 model's own samples. Fixing it needs branching: replay a position with different calls and let the model
 itself play on from each, or environmental GRPO with a learned baseline. Both cost many more model calls
 per decision; they are the next step, not done here.
+
+## Search-focused SFT (done 2026-12-10)
+
+SFT copied labels that were 82.5% the AI captain's own call. This pass trains the SFT model further on a
+mix where calls the search confirmed better than the rules are 40% of rows: 400 more labelled cups on fresh
+training seeds (2150-2549) plus the original data, one example per prompt, eval and dev prompts removed;
+5,028 search labels (mean +5.0 points over the rules call) and 7,542 standard calls; 2 epochs at 5e-5.
+
+Over the 300 cups it is the best captain on both measures (25.0% cups, 65.6% matches), but no interval
+excludes zero: against SFT +0.113 matches per cup (-0.007, +0.237). The per-decision eval does not show the
+expected mechanism: it departs from the rules less often than SFT (46 v 69 calls per seed on 838 moments),
+and its per-decision score is level with SFT (-0.010 ± 0.013). So the cup gain is not confirmed; a second
+300-cup set on fresh seeds is the next check.
 
 Data: `results/cups/cups300/<captain>.json` (every cup), compared with
 `python3 -m cricket_captain.cup_compare cricket_captain/results/cups/cups300 --ref gpt-oss-20b-sft`;

@@ -1,0 +1,20 @@
+{
+  "train_after_dedup": 29850,
+  "dropped_eval_or_dev_prompt": 82,
+  "search_rows": 5028,
+  "standard_rows_available": 24740,
+  "standard_rows_used": 7542,
+  "search_share": 0.4,
+  "by_kind_search": {
+    "bowling": 2131,
+    "batting": 1985,
+    "new_batter": 912
+  },
+  "search_gain_over_rules_mean": 0.0504,
+  "inputs": [
+    "cricket_captain/results/sft",
+    "/private/tmp/claude-501/s/817017822107/scratchpad/sftmore/sft-more"
+  ],
+  "rows": 12570,
+  "seed": 0
+}

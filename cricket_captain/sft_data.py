@@ -168,15 +168,24 @@ def main():
     ap.add_argument("--cups", type=int, default=150)
     ap.add_argument("--workers", type=int, default=8)
     ap.add_argument("--out", default=str(OUT))
+    ap.add_argument("--seed0", type=int, default=SEED0, help="first cup seed (keep clear of evaluation seeds)")
     a = ap.parse_args()
     from cricket_captain.tournament import cup_model
     cup_model()
-    seeds = list(range(SEED0, SEED0 + a.cups))
+    if 1000 <= a.seed0 < 2000 or a.seed0 + a.cups > 3000:
+        ap.error("training seeds must stay within 2000-2999 (evaluation uses 1000-1999 and 5000+, RL 3000+)")
+    seeds = list(range(a.seed0, a.seed0 + a.cups))
     out = pathlib.Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     t0 = time.time()
     with mp.get_context("fork").Pool(a.workers) as pool:
-        parts = pool.map(worker, [[s] for s in seeds], chunksize=1) if a.workers > 1 else [worker(seeds)]
+        if a.workers > 1:
+            parts = []
+            for i, part in enumerate(pool.imap(worker, [[s] for s in seeds], chunksize=1), 1):
+                parts.append(part)
+                print(f"cup {i}/{len(seeds)} done, {round(time.time() - t0)} s", flush=True)
+        else:
+            parts = [worker(seeds)]
     examples = [e for part in parts for e in part]
     split = {"train": [], "dev": []}
     for e in examples:

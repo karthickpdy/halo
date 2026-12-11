@@ -4,3 +4,4 @@ runs/
 __pycache__/
 results/sft/*.jsonl
 results/selfplay/*/train.jsonl
+results/focus/train.jsonl

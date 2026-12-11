@@ -569,3 +569,50 @@ the $30 authorized (Modal metered $45.35 at 11:30 PT v $30.19 at authorization) 
 Candidates for the morning: SFT (checkpoint-414) is the model to submit: doubles the base's cup-win rate, 0%
 invalid, per-decision +0.026 v base -0.065 at temperature 0. GRPO attempt 2 and self-play round 1 are level with
 it and add nothing measurable.
+
+## 2026-12-10 Search-focused SFT: set-up (Srini: "Let's do two ... Just do it")
+
+Why: every trained captain so far plays at the rules' level. SFT copied labels that were 82.5% the AI captain's
+own call; the search found better calls in only 17.5% of moments (1,378 train prompts after dedup, mean gain
++5.1 points of win chance over the rules call, each confirmed on 200 fresh paired rollouts at > max(1 point,
+1.5 SE)). At temperature 0 SFT departs from the rules in about 8% of calls, and those departures gain. Hypothesis:
+more of these labels, and a larger share of them, teach the model the search's better calls; the standard calls
+in the mix keep it from departing everywhere. Prediction: more departures, a per-decision gain, and at best a
+small cup-win gain that 300 cups may not resolve (a 3-point gain is inside the ±4.5-point paired interval).
+
+Plan: (1) `sft_data.py` gains `--seed0`; 400 more cups on fresh training seeds 2150-2549 (clear of eval 1000-1999
+and 5000+, RL 3000+, cups 6000+, self-play 7000+) on Modal CPUs (`train/modal_data.py`, 64 cores, about an hour,
+about $4). (2) `focus_data.py`: old and new train sets, one example per prompt, eval and dev prompts dropped,
+every search label plus standard calls so search is 40% of rows. (3) SFT from checkpoint-414, learning rate 5e-5,
+2 epochs, dev = the original SFT dev set. (4) The same 300-cup eval, paired with SFT.
+First launch failed at once (the Volume folder did not exist; cents); relaunched with the folder created.
+Data (done): 400 cups, seeds 2150-2549, 1,929 s on 64 Modal cores: 24,559 train and 2,815 dev moments; search
+labels bowling 1,774, batting 1,675, new batter 746 (15.3% of in-match labels). Mix (`results/focus/stats.json`):
+29,850 train prompts after dedup across old and new data, 82 dropped as eval or dev prompts; all 5,028 search
+labels (mean gain over the rules call +5.0 points) plus 7,542 standard calls = 12,570 rows, 40% search; checked: no
+prompt shared with the eval set or the SFT dev set. Modal metered $47.66 before training ($17.5 of the $30 used).
+Training launched: run cricket-captain-focus-sft, 2 epochs, learning rate 5e-5, from checkpoint-414.
+
+## 2026-12-10 Search-focused SFT: result
+
+Training (done): 648 steps, 23 minutes on one B200; train loss about 0.076-0.079 (search labels are harder to fit
+than the AI captain's calls); dev loss on the original SFT dev set 0.0517 / 0.0502 / 0.0493 / 0.0491 (SFT ended at
+0.0495), so no loss on the standard calls. Final checkpoint-648 (merged) on the Volume.
+
+Per-decision eval (838 held-out moments, temperature 0, 3 seeds): +0.016 ± 0.029 points per decision over the AI
+captain (seeds +0.026, -0.008, +0.030; SFT +0.026 ± 0.030); paired with SFT -0.010 ± 0.013: no difference. Same
+call as the AI captain 94-95% (SFT 92%); departures per seed 46 (SFT 69), gaining +0.29 ± 0.34 each (SFT +0.31).
+The prediction (more departures) was wrong: it departs less on these moments. Likely reason: many search labels are
+near-ties just over the 1.5 SE bar, so similar positions carry different "best" calls and the consistent signal is
+still the rules' call. Not tested.
+
+300-cup eval (same seeds 6000-6299, temperature 0): 75/300 cups, 25.0% [20%-30%]; 829/1264 India matches, 65.6%
+[63%-68%]; invalid 0.0%. Paired with SFT: cup wins +0.027 per cup [-0.020, +0.073], matches won +0.113 per cup
+[-0.007, +0.237]. Paired with the AI captain: cup wins +0.007 [-0.050, +0.060], matches +0.087 [-0.047, +0.220].
+Highest of every captain on both measures, but no interval excludes zero: the match-win gain over SFT is just
+short of the 95% level. Per-decision and cup results do not agree on mechanism (fewer departures, more wins), so
+the cup gain may be noise; a second set of 300 cups on fresh seeds (about $6 for it and SFT) would settle more.
+Not run: spend stopped at Modal metered $55.02, $24.8 of the $30 authorized.
+
+Candidates: focus-sft checkpoint-648 (best measured, not significantly above SFT) and SFT checkpoint-414 (the
+established one). Both 0% invalid.
