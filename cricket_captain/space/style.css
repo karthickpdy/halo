@@ -611,6 +611,40 @@ tr.row-win td { color: var(--ink); font-weight: 600; }
   padding: 16px 18px 12px;
   margin-bottom: 20px;
 }
+.hawk-split {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 18px;
+}
+.hawk-pane {
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  padding: 10px 12px 12px;
+}
+.hawk-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+.hawk-meta {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.hawk-canvas {
+  width: 100%;
+  height: 215px;
+  display: block;
+  border-radius: 6px;
+  background: #112b23;
+}
 .worm-svg { width: 100%; height: 230px; display: block; }
 .worm-legend {
   display: flex;
@@ -835,7 +869,7 @@ footer {
 }
 
 @media (max-width: 860px) {
-  .stat-ledger, .primer-cols, .decisions-list, .tactic-grid, .replay-tabs, .km-pills, .compare-3 {
+  .stat-ledger, .primer-cols, .decisions-list, .tactic-grid, .replay-tabs, .km-pills, .hawk-split, .compare-3 {
     grid-template-columns: 1fr;
   }
   .stat-col, .tactic-col { border-right: 0; padding-right: 0; border-bottom: 1px solid var(--rule); padding-bottom: 16px; }

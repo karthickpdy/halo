@@ -39,7 +39,7 @@ class SpaceHandler(game_server.Handler):
             return self._send(200, (SPACE_DIR / "index.html").read_bytes(), MIME[".html"])
         if path == "/play" or path == "/play/":
             return self._send(200, (WEB_DIR / "index.html").read_bytes(), MIME[".html"])
-        if path in ("/app.js", "/style.css"):
+        if path in ("/app.js", "/hawkeye.js", "/style.css"):
             ext = pathlib.Path(path).suffix
             return self._send(200, (WEB_DIR / path.lstrip("/")).read_bytes(), MIME[ext])
         if path.startswith("/space/"):

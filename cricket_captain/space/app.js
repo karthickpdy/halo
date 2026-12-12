@@ -227,6 +227,46 @@
   let curInnIdx = 0;
   let curOver = 10;
   let playTimer = null;
+  let hawkBase = null;
+  let hawkGrpo = null;
+
+  function ensureHawkEyes() {
+    if (!window.HawkEyePitch) return;
+    const cb = document.getElementById("hawkBase");
+    const cg = document.getElementById("hawkGrpo");
+    if (cb && !hawkBase) hawkBase = new window.HawkEyePitch(cb, { label: "Base gpt-oss-20b" });
+    if (cg && !hawkGrpo) hawkGrpo = new window.HawkEyePitch(cg, { label: "Trained Captain" });
+  }
+
+  function renderHawkSplit(match) {
+    ensureHawkEyes();
+    if (!hawkBase || !hawkGrpo) return;
+    const driveOne = (hawk, key, metaId) => {
+      const data = match.captains[key];
+      const inn = data.innings[curInnIdx];
+      const wList = (inn && inn.worm) || [];
+      const ovObj = wList.find(w => w.over === curOver);
+      const humanBatting = inn && inn.batting === match.team;
+      let field = "balanced", plan = "mix";
+      if (!humanBatting) {
+        const call = (data.bowling_calls || []).find(d => d.over === curOver && d.valid && d.action);
+        if (call) { field = call.action.field || "balanced"; plan = call.action.plan || "mix"; }
+      } else {
+        field = "balanced";
+        plan = "mix";
+      }
+      const metaEl = document.getElementById(metaId);
+      if (metaEl) {
+        metaEl.textContent = ovObj
+          ? `Ov ${ovObj.over}: ${ovObj.runs}r/${ovObj.wickets}w (${ovObj.bowler})`
+          : "Innings complete";
+      }
+      hawk.setHeader(ovObj ? `${inn.batting} ${ovObj.score}/${ovObj.total_wickets} · ${ovObj.bowler}` : `${inn.batting} ${inn.runs}/${inn.wickets}`);
+      hawk.playOver((ovObj && ovObj.balls) || [], { field, plan });
+    };
+    driveOne(hawkBase, "base", "hawkBaseMeta");
+    driveOne(hawkGrpo, "grpo", "hawkGrpoMeta");
+  }
 
   function stopAutoPlay() {
     if (playTimer) { clearInterval(playTimer); playTimer = null; }
@@ -374,6 +414,7 @@
       <p>${match.subtitle}</p>
     `;
     renderKeyMoments(match);
+    renderHawkSplit(match);
     renderWorm(match);
     renderReplayCards(match);
   }
@@ -423,6 +464,13 @@
     curOver = Number(e.target.value);
     renderReplay();
   });
+
+  const replayBallsBtn = document.getElementById("replayBallsBtn");
+  if (replayBallsBtn) {
+    replayBallsBtn.addEventListener("click", () => {
+      if (REPLAYS.length) renderHawkSplit(REPLAYS[curMatchIdx]);
+    });
+  }
 
   document.getElementById("autoPlayBtn").addEventListener("click", () => {
     if (playTimer) { stopAutoPlay(); return; }

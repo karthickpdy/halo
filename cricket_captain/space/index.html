@@ -205,7 +205,19 @@
           </div>
           <div class="over-pill" id="overDisplay">Over 10</div>
           <input type="range" id="overSlider" min="1" max="20" value="10">
+          <button class="btn" id="replayBallsBtn">Replay over balls</button>
           <button class="btn primary" id="autoPlayBtn">Play over-by-over</button>
+        </div>
+
+        <div class="hawk-split">
+          <div class="hawk-pane">
+            <div class="hawk-title"><span>Base gpt-oss-20b</span><span id="hawkBaseMeta" class="hawk-meta"></span></div>
+            <canvas id="hawkBase" class="hawk-canvas"></canvas>
+          </div>
+          <div class="hawk-pane">
+            <div class="hawk-title"><span style="color:var(--forest);">Trained Captain (ExIt + GRPO)</span><span id="hawkGrpoMeta" class="hawk-meta"></span></div>
+            <canvas id="hawkGrpo" class="hawk-canvas"></canvas>
+          </div>
         </div>
 
         <div class="worm-wrap">
@@ -393,6 +405,7 @@ python3 -m cricket_captain.eval_sealed --model karthickpdy/cricket-captain-gptos
     <span>Ball-by-ball data from Cricsheet (cricsheet.org), ODC-By &middot; Built with White Circle Halo 1.3.0</span>
   </footer>
 
+  <script src="/space/hawkeye.js"></script>
   <script src="/space/app.js"></script>
 </body>
 </html>

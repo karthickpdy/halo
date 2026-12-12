@@ -442,9 +442,41 @@ function ballToken(e, isNew) {
   return `<span class="ball ${cls} ${isNew ? "new" : ""}" title="${esc(e.text || "")}">${esc(label === "0" ? "•" : label)}</span>`;
 }
 
+let HAWK = null;
+let HAWK_OVER = -1;
+
+function renderHawkEye(fresh = []) {
+  const cvs = $("hawkEyeCanvas");
+  if (!cvs || !window.HawkEyePitch || !S.game) return;
+  if (!HAWK) HAWK = new window.HawkEyePitch(cvs);
+  const g = S.game;
+  const L = g.live;
+  const bow = L && L.bowler;
+  const ov = L ? L.over : -1;
+  if (ov !== HAWK_OVER && ov >= 0) {
+    HAWK_OVER = ov;
+    HAWK.clearOver();
+  }
+  if (bow) {
+    HAWK.setTactics(bow.field || "balanced", bow.plan || "mix");
+    HAWK.setHeader(`${bow.full} bowling · Over ${ov + 1}`);
+  }
+  (fresh || []).forEach((e, idx) => {
+    if (!e || e.outcome == null) return;
+    HAWK.enqueueBall({
+      outcome: String(e.outcome),
+      runs: Number(e.runs || 0),
+      wicket: String(e.outcome) === "W" || Boolean(e.wicket),
+      plan: (bow && bow.plan) || "mix",
+      seed: `live:${ov}:${g.this_over.length}:${idx}:${e.outcome}`,
+    });
+  });
+}
+
 function render(fresh = []) {
   if (!S.game) return;
   renderBoard(fresh);
+  renderHawkEye(fresh);
   renderCall();
   renderControls();
   renderFeed();

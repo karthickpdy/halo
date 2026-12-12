@@ -279,6 +279,10 @@ button:disabled { cursor: not-allowed; opacity: .45; }
 .grid { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 18px; margin-top: 14px; align-items: start; }
 .cards { grid-column: 1 / -1; }
 .side-panel { background: var(--paper); border: 1px solid var(--rule); border-radius: 8px; padding: 14px 16px; }
+.hawkeye-panel { padding: 12px 14px 14px; }
+.hawkeye-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.hawkeye-head h3 { margin: 0; }
+.hawkeye-canvas { width: 100%; height: 220px; display: block; border-radius: 7px; border: 1px solid var(--rule); background: #112b23; }
 .side svg { width: 100%; height: auto; display: block; margin-bottom: 10px; background: var(--screen); border-radius: 6px; }
 #feed { list-style: none; margin: 0; padding: 0; max-height: 360px; overflow: auto; }
 #feed li { padding: 6px 0; border-bottom: 1px solid #f0ede6; font-size: .84rem; color: var(--ink-2); }

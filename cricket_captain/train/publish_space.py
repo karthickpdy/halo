@@ -72,9 +72,11 @@ python3 -m cricket_captain.space.server --host 127.0.0.1 --port 7860
 def stage_static(dest: pathlib.Path) -> int:
     (dest / "README.md").write_text(STATIC_README)
     shutil.copy2(SPACE_SRC / "style.css", dest / "style.css")
+    shutil.copy2(SPACE_SRC / "hawkeye.js", dest / "hawkeye.js")
 
     html = (SPACE_SRC / "index.html").read_text()
     html = html.replace('href="/space/style.css"', 'href="./style.css"')
+    html = html.replace('src="/space/hawkeye.js"', 'src="./hawkeye.js"')
     html = html.replace('src="/space/app.js"', 'src="./app.js"')
     # Replace the localhost iframe Play tab with clean zero-dep local play instructions
     start_marker = "    <!-- TAB 4: PLAY LIVE -->"
@@ -91,7 +93,7 @@ def stage_static(dest: pathlib.Path) -> int:
 
     (dest / "data").mkdir(parents=True, exist_ok=True)
     shutil.copy2(SPACE_SRC / "data" / "replays.json", dest / "data" / "replays.json")
-    return 5
+    return 6
 
 
 def stage_docker(dest: pathlib.Path) -> int:
