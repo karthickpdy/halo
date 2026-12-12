@@ -188,10 +188,64 @@
   `).join("");
 
   // ---------------- REPLAY STUDIO ----------------
+  const KEY_MOMENTS = {
+    aus_ind_6229: [
+      {
+        inn: 0, over: 7, tag: "20-RUN SWING",
+        title: "Inn 1 · Over 7: Switching to Defense",
+        summary: "Against India's settled batters, Base kept an Attacking field (Marsh) and got hammered for 27 runs in one over. Our trained captain switched to spin with a Defensive field (Agar) — conceding just 7 runs."
+      },
+      {
+        inn: 0, over: 9, tag: "HALLUCINATION VS DISCIPLINE",
+        title: "Inn 1 · Over 9: Base Crashes on JSON",
+        summary: "Base output an invalid call (putting the field word 'balanced' into the bowling plan slot) and conceded 9 runs. Our model stayed disciplined with Green + Defensive field for just 4 runs."
+      },
+      {
+        inn: 1, over: 1, tag: "AVOIDING EARLY COLLAPSE",
+        title: "Inn 2 · Over 1: Smart Opening Chase",
+        summary: "Chasing the target, Base told BOTH openers (Warner & Head) to attack blindly on ball 1 and immediately collapsed to 4/2. Our trained captain stayed Balanced and raced to 15/0 — setting up a last-over win."
+      }
+    ],
+    ind_aus_6246: [
+      {
+        inn: 0, over: 10, tag: "14-RUN + 2-WICKET SWING",
+        title: "Inn 1 · Over 10: Restraint Beats Reckless Swinging",
+        summary: "Base told both Rohit Sharma & Hardik Pandya to attack recklessly and lost BOTH stars in one over (5/2). Our trained captain played Balanced and hammered 19/0."
+      },
+      {
+        inn: 0, over: 13, tag: "TIMING THE ACCELERATION",
+        title: "Inn 1 · Over 13: Accelerating With Wickets in Hand",
+        summary: "Because Base had already collapsed to tail-end bowlers (1/1), it couldn't finish. Our trained captain still had Pandya & Jadeja set and flipped the switch to Hit Out (10/0), powering India to 199/8."
+      },
+      {
+        inn: 1, over: 6, tag: "CRUCIAL BREAKTHROUGH",
+        title: "Inn 2 · Over 6: Bringing On Bumrah for a Wicket",
+        summary: "Defending the total, Base gave the ball to part-timer Shivam Dube (4/0). Our trained captain brought on strike bowler Jasprit Bumrah for a tight 2/1 wicket over — winning the match by 3 runs."
+      }
+    ],
+    sa_wi_6210: [
+      {
+        inn: 1, over: 12, tag: "11-RUN MATCH-WINNER",
+        title: "Inn 2 · Over 12: Defensive Field + Wide Plan",
+        summary: "Defending 200+, Base set Rabada to Short + Attacking against settled West Indies hitters and got smashed for 16 runs. Our trained captain switched to Fortuin with Wide + Defensive field — squeezing them to 5 runs!"
+      },
+      {
+        inn: 1, over: 14, tag: "CLEAN EXECUTION UNDER PRESSURE",
+        title: "Inn 2 · Over 14: Base Hallucinates Again",
+        summary: "Under death-over pressure, Base output another invalid call ('balanced' as bowling plan) and leaked 13 runs. Our model stayed sharp with Maharaj (Wide + Defensive) for 9 runs, sealing a 6-run win."
+      },
+      {
+        inn: 0, over: 18, tag: "12-RUN DEATH-OVER KICK",
+        title: "Inn 1 · Over 18: Unleashing Hit Out Late",
+        summary: "In the 18th over, Base weirdly told big hitter Heinrich Klaasen to play safe ('rotate') for 10/0. Our trained captain told both batters to Hit Out — blasting 22 runs in one over."
+      }
+    ]
+  };
+
   let REPLAYS = [];
   let curMatchIdx = 0;
   let curInnIdx = 0;
-  let curOver = 12;
+  let curOver = 7;
   let playTimer = null;
 
   function stopAutoPlay() {
@@ -309,6 +363,34 @@
     }).join("");
   }
 
+  function renderKeyMoments(match) {
+    const kms = KEY_MOMENTS[match.id] || [];
+    const box = document.getElementById("keyMomentsBox");
+    if (!box || !kms.length) return;
+    const activeKm = kms.find(k => k.inn === curInnIdx && k.over === curOver);
+    const pillsHtml = kms.map((k, idx) => `
+      <button class="km-btn ${k.inn === curInnIdx && k.over === curOver ? "active" : ""}" data-km="${idx}">
+        <span class="tag good" style="margin-bottom:4px;">${k.tag}</span>
+        <strong>${k.title}</strong>
+        <span>Click to jump to this decision &rarr;</span>
+      </button>
+    `).join("");
+    const spotHtml = activeKm
+      ? `<div class="km-spotlight"><strong>Key Decision Spotlight (${activeKm.title}):</strong> ${activeKm.summary}</div>`
+      : `<div class="km-spotlight" style="border-left-color:var(--sky);"><strong style="color:var(--sky);">Exploring Over ${curOver} (Innings ${curInnIdx + 1}):</strong> Click any of the 3 highlighted turning-point decisions above to jump straight to the exact calls that swung this match.</div>`;
+    box.innerHTML = `<div class="km-label">★ Important Model Decisions That Decided This Match</div><div class="km-pills">${pillsHtml}</div>${spotHtml}`;
+    box.querySelectorAll("[data-km]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        stopAutoPlay();
+        const km = kms[Number(btn.dataset.km)];
+        curInnIdx = km.inn;
+        curOver = km.over;
+        document.querySelectorAll("#innPills .pill").forEach((x, idx) => x.classList.toggle("active", idx === curInnIdx));
+        renderReplay();
+      });
+    });
+  }
+
   function renderReplay() {
     if (!REPLAYS.length) return;
     const match = REPLAYS[curMatchIdx];
@@ -321,6 +403,7 @@
       </div>
       <p style="margin:0;color:var(--muted);font-size:13.5px;">${match.subtitle}</p>
     `;
+    renderKeyMoments(match);
     renderWorm(match);
     renderReplayCards(match);
   }
@@ -332,22 +415,26 @@
       document.getElementById("replayPicker").innerHTML = REPLAYS.map((m, i) => `
         <button class="replay-opt ${i === 0 ? "active" : ""}" data-midx="${i}">
           <span class="tag ${m.team === "IND" ? "seen" : "unseen"}">${m.badge}</span>
-          <h4>${m.team} vs ${m.opp} · Seed ${m.seed}</h4>
-          <p>GRPO: ${m.captains.grpo.result} · Base: ${m.captains.base.result}</p>
+          <h4>${m.team} vs ${m.opp} · Test Match #${m.seed - 6199}</h4>
+          <p>Trained AI: ${m.captains.grpo.result} · Base: ${m.captains.base.result}</p>
         </button>
       `).join("");
       document.querySelectorAll(".replay-opt").forEach(btn => {
         btn.addEventListener("click", () => {
           stopAutoPlay();
           curMatchIdx = Number(btn.dataset.midx);
-          curInnIdx = 0;
-          curOver = 12;
+          const firstKm = (KEY_MOMENTS[REPLAYS[curMatchIdx].id] || [{ inn: 0, over: 7 }])[0];
+          curInnIdx = firstKm.inn;
+          curOver = firstKm.over;
           document.querySelectorAll(".replay-opt").forEach(x => x.classList.remove("active"));
           btn.classList.add("active");
-          document.querySelectorAll("#innPills .pill").forEach((x, idx) => x.classList.toggle("active", idx === 0));
+          document.querySelectorAll("#innPills .pill").forEach((x, idx) => x.classList.toggle("active", idx === curInnIdx));
           renderReplay();
         });
       });
+      const initKm = (KEY_MOMENTS[REPLAYS[0].id] || [{ inn: 0, over: 7 }])[0];
+      curInnIdx = initKm.inn;
+      curOver = initKm.over;
       renderReplay();
     });
 

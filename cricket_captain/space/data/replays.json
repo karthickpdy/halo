@@ -6,8 +6,8 @@
   "seed": 6229,
   "fixture": "s8-11",
   "badge": "100% UNSEEN TEAM",
-  "title": "Unseen Australia vs India \u2014 Sealed Seed 6229",
-  "subtitle": "Same match, same dice. Base leaked 259/6 and lost by 158 runs; Rules leaked 220/4 and lost by 89. ExIt R2 + GRPO choked India to 175/5 using 12 defensive-field overs, then chased 176/7 in the final over.",
+  "title": "Unseen Australia vs India \u2014 Same-Luck Replay",
+  "subtitle": "On identical match luck, Base leaked 259/6 (lost by 158 runs) and Rules leaked 220/4 (lost by 89). Our trained captain used 12 defensive-field overs to hold India to 175/5, then chased it in the final over.",
   "captains": {
    "base": {
     "winner": "IND",
@@ -2524,8 +2524,8 @@
   "seed": 6246,
   "fixture": "s8-11",
   "badge": "3-RUN LAST-OVER THRILLER",
-  "title": "India vs Australia \u2014 Sealed Seed 6246",
-  "subtitle": "Base collapsed to 102 all out (lost by 9 wickets). Rules lost 160 vs 166. ExIt R2 + GRPO posted 199/8 and deployed 6 wide-plan + 6 defensive-field overs to defend by 3 runs.",
+  "title": "India vs Australia \u2014 3-Run Last-Over Thriller",
+  "subtitle": "Base collapsed to 102 all out (lost by 9 wickets). Rules lost 160 vs 166. Our trained captain posted 199/8 and used 6 wide-plan + 6 defensive-field overs to defend it by 3 runs.",
   "captains": {
    "base": {
     "winner": "AUS",
@@ -5066,8 +5066,8 @@
   "seed": 6210,
   "fixture": "s8-10",
   "badge": "100% UNSEEN TEAM",
-  "title": "Unseen South Africa vs West Indies \u2014 Sealed Seed 6210",
-  "subtitle": "Base scored 215/4 and STILL leaked 220/8 in 19.3 overs (0 defensive fields, 4 invalid calls). ExIt R2 + GRPO used 8 defensive fields + 8 wide plans to defend 208/8 by 6 runs.",
+  "title": "Unseen South Africa vs West Indies \u2014 6-Run Defense",
+  "subtitle": "Base scored 215/4 and STILL leaked 220/8 in 19.3 overs (0 defensive fields, 4 invalid calls). Our trained captain used 8 defensive fields + 8 wide plans to defend 208/8 by 6 runs.",
   "captains": {
    "base": {
     "winner": "WI",

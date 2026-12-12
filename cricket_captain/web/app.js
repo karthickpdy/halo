@@ -500,18 +500,21 @@ function renderCall() {
   const level = S.callLevel || opt.preset || opt.auto_level;
   box.hidden = false;
   box.innerHTML = `<div class="call">
-    <div class="panel-head"><h2>Wicket. Who goes in?</h2><p>${c.bowler ? `${esc(c.bowler)} (${esc(c.bowler_style)}) to bowl` : ""}</p></div>
+    <div class="panel-head"><h2>Wicket! Who goes in next?</h2><p>${c.bowler ? `${esc(c.bowler)} (${esc(c.bowler_style)}) to bowl` : ""}</p></div>
     <p class="out">${esc(c.out)}</p>
-    <div class="opts">${c.options.slice(0, 6).map((o, k) => `
-      <button class="opt" data-pick="${esc(o.name)}" aria-pressed="${o.name === pick}">
-        <span><b>${esc(o.full)}</b>${badges(o)}<br><small>${k === 0 ? "Next in your order. " : ""}${NAME[o.role] || ""}. Matchup: ${esc(o.matchup || "neutral")}</small></span>
-        <span>${o.projection ? `<b>${o.projection.runs}</b> <small>an over</small><br><small>${pct(o.projection.wicket)} wicket</small>` : ""}</span>
-      </button>`).join("")}</div>
-    <div class="setting"><div class="lbl">How should ${esc(opt.short)} start?</div>${levelButtons(opt.name, level, false, null)}</div>
-    ${S.playing ? '<div class="countdown"><div></div></div>' : '<p class="hint">Play is paused until you choose.</p>'}
-    <div style="display:flex;gap:.5rem;flex-wrap:wrap">
-      <button class="primary" id="sendIn">Send in ${esc(opt.short)}</button>
-      <button class="ghost" id="holdCall">Wait, let me think</button>
+    <div class="call-top-actions">
+      <button class="primary" id="sendIn">Send in ${esc(opt.short)} &rarr;</button>
+      <button class="ghost small" id="holdCall">Pause to think</button>
+      ${S.playing ? '<span class="hint" style="margin:0;">Auto-selecting soon unless you click</span>' : '<span class="hint" style="margin:0;">Paused until you choose</span>'}
+    </div>
+    ${S.playing ? '<div class="countdown"><div></div></div>' : ''}
+    <div class="setting"><div class="lbl">1. How should ${esc(opt.short)} start?</div>${levelButtons(opt.name, level, false, null)}</div>
+    <div class="setting"><div class="lbl">2. Or pick a different batter</div>
+      <div class="opts">${c.options.slice(0, 6).map((o, k) => `
+        <button class="opt" data-pick="${esc(o.name)}" aria-pressed="${o.name === pick}">
+          <span><b>${esc(o.full)}</b>${badges(o)}<br><small>${k === 0 ? "Next in order · " : ""}${NAME[o.role] || ""} · Matchup: ${esc(o.matchup || "neutral")}</small></span>
+          <span>${o.projection ? `<b>${o.projection.runs}</b> <small>r/ov</small><br><small>${pct(o.projection.wicket)} out</small>` : ""}</span>
+        </button>`).join("")}</div>
     </div></div>`;
   box.querySelectorAll("[data-pick]").forEach((b) => b.addEventListener("click", () => { holdCall(); S.callPick = b.dataset.pick; S.callLevel = null; renderCall(); holdCall(); }));
   box.querySelectorAll("[data-agg]").forEach((b) => b.addEventListener("click", () => { holdCall(); S.callLevel = b.dataset.agg; renderCall(); holdCall(); }));
@@ -545,22 +548,26 @@ function renderControls() {
       <div class="crease">${L.crease.map((b) => `
         <div class="bat-card ${b.on_strike ? "strike" : ""}">
           <div class="nm"><b>${esc(b.full)}</b><span class="score-sm">${b.runs} (${b.balls})</span></div>
-          <div class="meta">${b.hand === "L" ? "Left" : "Right"}-hander, ${NAME[b.role] || ""}. ${esc(b.form)}${b.on_strike ? ". On strike" : ""}</div>
-          <div class="matchup ${matchupClass(b.matchup || "")}">Matchup: ${esc(b.matchup || "neutral")}</div>
+          <div class="meta">${b.hand === "L" ? "Left" : "Right"}-hander · ${NAME[b.role] || ""} · ${esc(b.form)}${b.on_strike ? " · On strike" : ""}</div>
           ${levelButtons(b.name, b.aggression, b.auto, b.aggression)}
-          <label class="autotoggle"><input type="checkbox" data-auto="${esc(b.name)}" ${b.auto ? "checked" : ""}> Auto: let the AI adjust</label>
           <div class="proj" data-proj="${esc(b.name)}">${projText(b, b.aggression)}</div>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:4px;flex-wrap:wrap;">
+            <span class="matchup ${matchupClass(b.matchup || "")}" style="margin:0;">Matchup: ${esc(b.matchup || "neutral")}</span>
+            <label class="autotoggle" style="margin:0;"><input type="checkbox" data-auto="${esc(b.name)}" ${b.auto ? "checked" : ""}> Auto</label>
+          </div>
         </div>`).join("")}</div>
-      <div class="setting" style="margin-top:1rem">
-        <div class="panel-head"><h3>Batting order</h3><p>Top of the list goes in next</p></div>
-        <ol class="order">${(L.order || []).map((p, i, arr) => `<li>
-          <span class="pos">${i === 0 ? "Next" : i + 1}</span>
-          <span><b>${esc(p.full)}</b>${badges(p)}<span class="stat">${NAME[p.role] || ""}</span></span>
-          <select data-preset="${esc(p.name)}" aria-label="Starting approach for ${esc(p.full)}">
-            <option value="">Auto</option>${LEVELS.map((l) => `<option value="${l}" ${p.preset === l ? "selected" : ""}>${NAME[l]}</option>`).join("")}</select>
-          <span class="moves"><button class="icon" data-oup="${i}" ${i === 0 ? "disabled" : ""} aria-label="Move ${esc(p.full)} up">↑</button><button class="icon" data-odown="${i}" ${i === arr.length - 1 ? "disabled" : ""} aria-label="Move ${esc(p.full)} down">↓</button></span>
-        </li>`).join("") || "<li>Everyone has batted</li>"}</ol>
-      </div>`;
+      <details class="drawer" style="margin-top:12px;">
+        <summary>Upcoming Batting Order (click to reorder)</summary>
+        <div class="drawer-body">
+          <ol class="order">${(L.order || []).map((p, i, arr) => `<li>
+            <span class="pos">${i === 0 ? "Next" : i + 1}</span>
+            <span><b>${esc(p.full)}</b>${badges(p)}<span class="stat">${NAME[p.role] || ""}</span></span>
+            <select data-preset="${esc(p.name)}" aria-label="Starting approach for ${esc(p.full)}">
+              <option value="">Auto</option>${LEVELS.map((l) => `<option value="${l}" ${p.preset === l ? "selected" : ""}>${NAME[l]}</option>`).join("")}</select>
+            <span class="moves"><button class="icon" data-oup="${i}" ${i === 0 ? "disabled" : ""} aria-label="Move ${esc(p.full)} up">↑</button><button class="icon" data-odown="${i}" ${i === arr.length - 1 ? "disabled" : ""} aria-label="Move ${esc(p.full)} down">↓</button></span>
+          </li>`).join("") || "<li>Everyone has batted</li>"}</ol>
+        </div>
+      </details>`;
     box.querySelectorAll("[data-agg]").forEach((btn) => {
       btn.addEventListener("click", () => sendOrders({ aggression: { [btn.dataset.bat]: btn.dataset.agg } }));
       btn.addEventListener("mouseenter", () => {
@@ -610,20 +617,23 @@ function renderControls() {
         ${r.exp_runs != null ? `<span class="sub">About ${r.exp_runs} runs, ${pct(r.exp_wicket)} wicket vs this pair</span>` : ""}
         ${r.status ? `<span class="why">${esc(r.status)}</span>` : ""}
       </button>`).join("")}</div>
-    <div class="setting"><div class="panel-head"><h3>Bowling plan</h3><p>Tap an over to change it</p></div>
-      <div class="strip">${L.plan_strip.map((c) => {
-        const past = c.over < (now ? L.over : nxt);
-        const current = now && c.over === L.over;
-        const who = past || current ? (c.actual || (current ? now.name : null)) : c.bowler;
-        return `<div class="cell ${past ? "past" : ""} ${c.over === nxt ? "next" : ""} ${c.conflict && !past ? "conflict" : ""}">
-          <small>${c.over + 1}</small><span title="${esc(shortOf(who))}">${esc(shortOf(who).split(" ").pop().slice(0, 4))}</span>
-          ${past || current ? "" : `<select data-cell="${c.over}" aria-label="Bowler for over ${c.over + 1}"><option value="">Auto</option>${roster.map((x) =>
-            `<option value="${esc(x.name)}" ${x.name === c.bowler ? "selected" : ""}>${esc(x.full)}</option>`).join("")}</select>`}
-        </div>`;
-      }).join("")}</div>
-      <div class="strip-foot"><span class="hint">${L.plan_strip.some((c) => c.conflict) ? "Red overs break a rule (same bowler twice in a row, or more than 4 overs). The AI steps in there unless you fix them." : "Your plan is legal."}</span>
-        <button class="ghost small" id="replan">Fix the rest of the plan</button></div>
-    </div>`;
+    <details class="drawer" style="margin-top:12px;">
+      <summary>Full 20-Over Bowling Plan (tap an over to edit)</summary>
+      <div class="drawer-body">
+        <div class="strip">${L.plan_strip.map((c) => {
+          const past = c.over < (now ? L.over : nxt);
+          const current = now && c.over === L.over;
+          const who = past || current ? (c.actual || (current ? now.name : null)) : c.bowler;
+          return `<div class="cell ${past ? "past" : ""} ${c.over === nxt ? "next" : ""} ${c.conflict && !past ? "conflict" : ""}">
+            <small>${c.over + 1}</small><span title="${esc(shortOf(who))}">${esc(shortOf(who).split(" ").pop().slice(0, 4))}</span>
+            ${past || current ? "" : `<select data-cell="${c.over}" aria-label="Bowler for over ${c.over + 1}"><option value="">Auto</option>${roster.map((x) =>
+              `<option value="${esc(x.name)}" ${x.name === c.bowler ? "selected" : ""}>${esc(x.full)}</option>`).join("")}</select>`}
+          </div>`;
+        }).join("")}</div>
+        <div class="strip-foot"><span class="hint">${L.plan_strip.some((c) => c.conflict) ? "Red overs break a rule (same bowler twice in a row, or more than 4 overs). The AI steps in unless fixed." : "Your 20-over plan is legal."}</span>
+          <button class="ghost small" id="replan">Fix remaining plan</button></div>
+      </div>
+    </details>`;
   box.querySelectorAll("[data-plan]").forEach((b) => b.addEventListener("click", () => sendOrders({ plan: { [now.name]: b.dataset.plan } })));
   box.querySelectorAll("[data-field]").forEach((b) => b.addEventListener("click", () => sendOrders({ field: { [now.name]: b.dataset.field } })));
   box.querySelectorAll("[data-next]").forEach((b) => b.addEventListener("click", () => sendOrders({ bowling_plan: { [nxt]: b.dataset.next } })));

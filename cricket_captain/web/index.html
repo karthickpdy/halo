@@ -21,10 +21,28 @@
 <main>
   <!-- 1. Home -->
   <section id="home" class="screen">
-    <div class="quickstart">
-      <div class="qs-step"><span>1</span><b>Pick 11 players</b><small>Or tap auto-pick in 1 second</small></div>
-      <div class="qs-step"><span>2</span><b>Call the toss</b><small>Choose to bat first or chase</small></div>
-      <div class="qs-step"><span>3</span><b>Call each over</b><small>Set batting risk, bowler &amp; field</small></div>
+    <div class="rules-intro">
+      <div class="rules-head">
+        <span class="pill-tag">HOW IT WORKS · 30 SECONDS</span>
+        <h2>New to Cricket? Here Are the Rules Before You Play</h2>
+      </div>
+      <div class="rules-grid">
+        <div class="rule-card">
+          <div class="rule-num">01 · THE SPORT</div>
+          <b>20 Turns (Overs), 10 Outs</b>
+          <p>Each team gets 20 overs (120 balls) to score as many runs as possible before losing 10 batters (<em>wickets</em>). Swinging harder scores faster, but raises the chance of getting out.</p>
+        </div>
+        <div class="rule-card">
+          <div class="rule-num">02 · YOUR CALLS</div>
+          <b>Simple Risk vs. Reward</b>
+          <p><strong>Batting:</strong> set each batter from safe (<em>Block / Rotate</em>) to aggressive (<em>Attack / Hit out</em>). <strong>Bowling:</strong> pick who bowls next, their target (<em>Stumps / Wide / Short</em>), and field (<em>Attacking</em> vs new batters, <em>Defensive</em> vs set hitters).</p>
+        </div>
+        <div class="rule-card">
+          <div class="rule-num">03 · EASY CONTROLS</div>
+          <b>Play One Over at a Time</b>
+          <p>All decision buttons sit right at the top of the screen. Pick your call, then tap <strong>Play 1 Over</strong> or <strong>Next Decision</strong> &mdash; leave anything on <em>Auto</em> if you want the assistant to handle it.</p>
+        </div>
+      </div>
     </div>
 
     <div class="modes">
@@ -76,17 +94,19 @@
 
   <!-- 2. Team sheet -->
   <section id="sheet" class="screen" hidden>
-    <div id="condBar" class="cond-bar"></div>
-    <div class="sheet-top-bar">
+    <div class="sheet-top-bar sticky-top">
       <div>
         <h2>Your Starting XI</h2>
-        <p class="hint" style="margin:0;">Need a quick lineup? Use the pre-picked squad or tap <strong>Suggest an XI</strong>, then hit <strong>Go to Toss</strong>.</p>
+        <p class="hint" style="margin:0;">Ready to play immediately &mdash; keep this lineup, tap <strong>Suggest an XI</strong>, or customize below.</p>
       </div>
       <div class="sheet-actions">
+        <p id="sheetProblem" class="problem" role="status"></p>
         <button class="ghost small" id="useSuggested">Suggest an XI</button>
         <button class="ghost small" id="useReal">Real XI</button>
+        <button id="toToss" class="primary">Go to the Toss &rarr;</button>
       </div>
     </div>
+    <div id="condBar" class="cond-bar"></div>
     <div class="sheet-grid">
       <div>
         <ol id="xiList" class="xi"></ol>
@@ -102,10 +122,6 @@
           <ul id="oppList" class="opp-list"></ul>
         </details>
       </aside>
-    </div>
-    <div class="bar-bottom">
-      <p id="sheetProblem" class="problem" role="status"></p>
-      <button id="toToss" class="primary">Go to the Toss &rarr;</button>
     </div>
   </section>
 

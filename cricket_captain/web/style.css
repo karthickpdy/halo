@@ -84,21 +84,30 @@ button:disabled { cursor: not-allowed; opacity: .4; }
 .seg-btns button.auto-mark { box-shadow: inset 0 -3px 0 var(--four); }
 .seg-btns button small.proj { display: block; font: 500 .7rem var(--body); opacity: .82; font-variant-numeric: tabular-nums; margin-top: 2px; }
 
-/* ---------- Quickstart & Home ---------- */
-.quickstart {
-  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 18px;
+/* ---------- Rules Intro & Home ---------- */
+.rules-intro {
+  background: var(--paper); border: 1px solid var(--rule); border-radius: 14px;
+  padding: 18px 20px; margin-bottom: 16px;
 }
-.qs-step {
-  background: var(--elev); border: 1px solid var(--rule); border-radius: 10px;
-  padding: 10px 14px; display: grid; grid-template-columns: 26px 1fr; column-gap: 10px; align-items: center;
+.rules-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.rules-head h2 { margin: 0; font-size: 1.5rem; }
+.rules-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.rule-card {
+  background: var(--elev); border: 1px solid var(--rule); border-radius: 10px; padding: 12px 14px;
 }
-.qs-step span {
-  grid-row: 1 / 3; width: 26px; height: 26px; border-radius: 50%;
-  background: rgba(16, 185, 129, 0.16); color: var(--good-hi); border: 1px solid rgba(52, 211, 153, 0.35);
-  display: grid; place-items: center; font: 700 13px var(--display);
+.rule-num { font-size: 10.5px; font-weight: 700; letter-spacing: .07em; color: var(--good-hi); margin-bottom: 3px; }
+.rule-card b { display: block; font: 700 1.15rem var(--display); margin-bottom: 4px; color: var(--ink); }
+.rule-card p { margin: 0; font-size: .83rem; color: #cbd5e1; line-height: 1.48; }
+
+.sticky-top {
+  position: sticky; top: 0; z-index: 8;
+  background: rgba(7, 16, 24, 0.95); backdrop-filter: blur(10px);
+  padding: 10px 0 12px; border-bottom: 1px solid var(--rule); margin-bottom: 14px;
 }
-.qs-step b { font-size: .9rem; color: var(--ink); }
-.qs-step small { font-size: .78rem; color: var(--muted); }
+.call-top-actions {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--rule);
+}
 
 .modes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: stretch; }
 .mode {
@@ -416,7 +425,7 @@ tfoot td { border-bottom: 0; font-weight: 700; }
 #toast.error { border-color: var(--leather); color: #fca5a5; }
 
 @media (max-width: 900px) {
-  .board, .grid, .sheet-grid, .sc, .modes, .cup-grid, .cup-groups, .quickstart { grid-template-columns: 1fr; }
+  .board, .grid, .sheet-grid, .sc, .modes, .cup-grid, .cup-groups, .rules-grid { grid-template-columns: 1fr; }
   .cup-fixtures li { grid-template-columns: 3.6rem minmax(0, 1fr); }
   .cup-fixtures .res { grid-column: 2; }
   .crease { grid-template-columns: 1fr; }
