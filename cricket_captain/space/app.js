@@ -189,55 +189,55 @@
 
   // ---------------- REPLAY STUDIO ----------------
   const KEY_MOMENTS = {
-    aus_ind_6229: [
-      {
-        inn: 0, over: 7, tag: "20-RUN SWING",
-        title: "Inn 1 · Over 7: Switching to Defense",
-        summary: "Against India's settled batters, Base kept an Attacking field (Marsh) and got hammered for 27 runs in one over. Our trained captain switched to spin with a Defensive field (Agar) — conceding just 7 runs."
-      },
-      {
-        inn: 0, over: 9, tag: "HALLUCINATION VS DISCIPLINE",
-        title: "Inn 1 · Over 9: Base Crashes on JSON",
-        summary: "Base output an invalid call (putting the field word 'balanced' into the bowling plan slot) and conceded 9 runs. Our model stayed disciplined with Green + Defensive field for just 4 runs."
-      },
-      {
-        inn: 1, over: 1, tag: "AVOIDING EARLY COLLAPSE",
-        title: "Inn 2 · Over 1: Smart Opening Chase",
-        summary: "Chasing the target, Base told BOTH openers (Warner & Head) to attack blindly on ball 1 and immediately collapsed to 4/2. Our trained captain stayed Balanced and raced to 15/0 — setting up a last-over win."
-      }
-    ],
     ind_aus_6246: [
       {
         inn: 0, over: 10, tag: "14-RUN + 2-WICKET SWING",
-        title: "Inn 1 · Over 10: Restraint Beats Reckless Swinging",
-        summary: "Base told both Rohit Sharma & Hardik Pandya to attack recklessly and lost BOTH stars in one over (5/2). Our trained captain played Balanced and hammered 19/0."
+        title: "Inn 1 · Over 10: Smart Pacing vs Reckless Swinging",
+        summary: "Base told both Rohit Sharma & Hardik Pandya to attack blindly and lost BOTH stars in one over (5/2). Our trained captain kept Pandya & Shivam Dube balanced and hammered 19/0."
       },
       {
-        inn: 0, over: 13, tag: "TIMING THE ACCELERATION",
-        title: "Inn 1 · Over 13: Accelerating With Wickets in Hand",
-        summary: "Because Base had already collapsed to tail-end bowlers (1/1), it couldn't finish. Our trained captain still had Pandya & Jadeja set and flipped the switch to Hit Out (10/0), powering India to 199/8."
+        inn: 1, over: 1, tag: "DOUBLE-WICKET MAIDEN",
+        title: "Inn 2 · Over 1: Targeting the Stumps With Bumrah",
+        summary: "Defending 199, Base bowled Jasprit Bumrah on a generic 'mix' plan (0/1). Our trained captain aimed directly at the stumps with an attacking field — taking TWO wickets without conceding a single run (0/2)!"
       },
       {
-        inn: 1, over: 6, tag: "CRUCIAL BREAKTHROUGH",
-        title: "Inn 2 · Over 6: Bringing On Bumrah for a Wicket",
-        summary: "Defending the total, Base gave the ball to part-timer Shivam Dube (4/0). Our trained captain brought on strike bowler Jasprit Bumrah for a tight 2/1 wicket over — winning the match by 3 runs."
+        inn: 1, over: 6, tag: "STRIKE BOWLER TIMING",
+        title: "Inn 2 · Over 6: Bringing Back Bumrah for a Breakthrough",
+        summary: "In the final over of the powerplay, Base tossed the ball to part-timer Shivam Dube (4/0). Our trained captain brought back strike bowler Jasprit Bumrah for a tight 2/1 breakthrough — sealing a 3-run thriller."
       }
     ],
-    sa_wi_6210: [
+    ind_wi_6285: [
       {
-        inn: 1, over: 12, tag: "11-RUN MATCH-WINNER",
-        title: "Inn 2 · Over 12: Defensive Field + Wide Plan",
-        summary: "Defending 200+, Base set Rabada to Short + Attacking against settled West Indies hitters and got smashed for 16 runs. Our trained captain switched to Fortuin with Wide + Defensive field — squeezing them to 5 runs!"
+        inn: 0, over: 1, tag: "OPENING STRIKE",
+        title: "Inn 1 · Over 1: Opening the Final With Bumrah",
+        summary: "In the World Cup Final, Base opened the bowling with spinner Axar Patel and leaked 10/0. Our trained captain gave the new ball to Jasprit Bumrah (stumps + attacking field) and struck immediately for 4/1."
       },
       {
-        inn: 1, over: 14, tag: "CLEAN EXECUTION UNDER PRESSURE",
-        title: "Inn 2 · Over 14: Base Hallucinates Again",
-        summary: "Under death-over pressure, Base output another invalid call ('balanced' as bowling plan) and leaked 13 runs. Our model stayed sharp with Maharaj (Wide + Defensive) for 9 runs, sealing a 6-run win."
+        inn: 0, over: 14, tag: "SPIN + DEFENSIVE FIELD",
+        title: "Inn 1 · Over 14: Choking Settled Hitters",
+        summary: "Against set West Indies batters, Base stayed with pace (Hardik Pandya + balanced field) and got hit for 16/0. Our captain switched to spinner Axar Patel with a Defensive field — cutting the over in half to 8/0."
       },
       {
-        inn: 0, over: 18, tag: "12-RUN DEATH-OVER KICK",
-        title: "Inn 1 · Over 18: Unleashing Hit Out Late",
-        summary: "In the 18th over, Base weirdly told big hitter Heinrich Klaasen to play safe ('rotate') for 10/0. Our trained captain told both batters to Hit Out — blasting 22 runs in one over."
+        inn: 1, over: 12, tag: "CHAMPIONSHIP SURGE",
+        title: "Inn 2 · Over 12: Knowing When to Unleash Hit Out",
+        summary: "Chasing 173 for the trophy, Base stayed passive (Suryakumar Yadav & Dube balanced: 7/1). Our trained captain read the match state and flipped both set batters to Hit Out — blasting 17/0 to win the Final with 3 balls left!"
+      }
+    ],
+    ind_sa_6221: [
+      {
+        inn: 0, over: 19, tag: "HUNTING THE TAIL",
+        title: "Inn 1 · Over 19: Attacking Tailenders With Short Pace",
+        summary: "Base bowled Arshdeep Singh with a standard balanced field and leaked 11/0 to South Africa's lower order. Our trained captain brought on Bumrah (short + attacking field) for 1/1, bowling SA out for just 93."
+      },
+      {
+        inn: 1, over: 9, tag: "READING A LOW TARGET",
+        title: "Inn 2 · Over 9: Safe Rotation Beats Blind Attacking",
+        summary: "Chasing only 94 on a tricky pitch, Base kept telling batters to attack and collapsed to 85 all out (2/1 in Over 9). Our trained captain told Rohit Sharma & Rishabh Pant to simply rotate strike — scoring 13/0 risk-free to win by 9 wickets!"
+      },
+      {
+        inn: 0, over: 13, tag: "SPIN MATCHUP",
+        title: "Inn 1 · Over 13: Tight Middle-Over Spin Control",
+        summary: "Base bowled Kuldeep Yadav for 12/0 as South Africa tried to rebuild. Our trained captain turned to Axar Patel on the turning surface and squeezed them to just 3/0."
       }
     ]
   };
@@ -245,7 +245,7 @@
   let REPLAYS = [];
   let curMatchIdx = 0;
   let curInnIdx = 0;
-  let curOver = 7;
+  let curOver = 10;
   let playTimer = null;
 
   function stopAutoPlay() {
