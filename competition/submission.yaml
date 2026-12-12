@@ -75,7 +75,7 @@ artifacts:
   - "cricket_captain/results/cups/sealed100"
   - "cricket_captain/results/cups/exit200"
   - "cricket_captain/results/rl/exit-r2-confirmed/stats.json"
-  - "cricket_captain/results/cricksim_x_15s.mp4"
+  - "cricket_captain/results/cricksim_launch_vo.mp4"
   - "cricket_captain/docs/log.md"
 agents:
   - {name: "Antigravity", model: "gemini"}
