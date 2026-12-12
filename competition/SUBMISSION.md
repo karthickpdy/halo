@@ -12,17 +12,19 @@
 
 ## What changed and why
 
-We post-trained `openai/gpt-oss-20b` with White Circle Halo 1.3.0 to captain a T20 World Cup cricket team across five live JSON decision types (Playing XI, toss, bowler/plan/field, per-batter batting aggression, and next batter after a wicket) in a Cricsheet-calibrated simulator. Auditing four unsuccessful earlier runs exposed a tailender-promotion simulator bug, flat 8-runs/wicket tactics, no-KL GRPO name corruption, and Monte Carlo reward noise. We upgraded the simulator to realistic default-neutral situational counterplay (zero fixed-tactic loopholes), ran two rounds of cross-fitted multi-team Expert Iteration across 6 squads while holding out South Africa and Australia 100% unseen, and finished with KL-anchored Confirmed-Tier Offline GRPO on 114 zero-noise Bonferroni-confirmed preference groups. Confirmed-Tier GRPO taught consistent tactical restraint across all teams (doubling defensive field usage against set batters and trimming risky short balls), pushing sealed World Cup win rate nearly 3× above the base model and 2× above the hand-written tactical engine.
+We built **CrickSim** — a Cricsheet-calibrated T20 World Cup cricket simulator — and post-trained `openai/gpt-oss-20b` with White Circle Halo 1.3.0 to captain a team across five live JSON decision types (Playing XI, toss, bowler/plan/field, per-batter batting aggression, and next batter after a wicket). Auditing four unsuccessful earlier runs exposed a tailender-promotion simulator bug, flat 8-runs/wicket tactics, no-KL GRPO name corruption, and Monte Carlo reward noise. We upgraded the simulator to realistic default-neutral situational counterplay (zero fixed-tactic loopholes), ran two rounds of cross-fitted multi-team Expert Iteration across 6 squads while holding out South Africa and Australia 100% unseen, and finished with KL-anchored Confirmed-Tier Offline GRPO on 114 zero-noise Bonferroni-confirmed preference groups. Confirmed-Tier GRPO taught consistent tactical restraint across all teams (doubling defensive field usage against set batters and trimming risky short balls), pushing held-out World Cup win rate nearly 3× above the base model and 2× above the hand-written tactical engine.
+
+Interactive Space (live in-browser play via WebAssembly, 3D Hawk-Eye replays, full writeup): https://huggingface.co/spaces/karthickpdy/cricket-captain-halo
 
 ## Result
 
-Measured on **300 sealed synced World Cups** (`seeds 6200–6299`, 100 cups each for seen `IND`, unseen `SA`, and completely unseen `AUS`; `T=0`, simulator `7474f6e53f43f8a8`; Halo 1.3.0 trained on 1× Modal B200, evaluated on 1× Modal H100):
+Measured on **300 held-out synced T20 World Cups** (`seeds 6200–6299`, 100 cups each for seen `IND`, unseen `SA`, and completely unseen `AUS`; `T=0`, simulator `7474f6e53f43f8a8`; Halo 1.3.0 trained on 1× Modal B200, evaluated on 1× Modal H100):
 
-- **Headline (Pooled 300 sealed cups):** **15.7%** (Base `openai/gpt-oss-20b`, low reasoning) → **45.7%** (`ExIt R2 + Confirmed-Tier GRPO`), paired `+30.0% [+23.7%, +36.3%]` (2.9× Base; 2.0× hand-written Rules at `22.7%`).
-- **Unseen teams only (`SA + AUS`, 200 sealed cups):** `12.0%` Base → `39.5%` Ours (paired `+27.5% [+20.0%, +35.0%]`; Rules `18.5%`).
-- **India (seen, 100 sealed cups):** `23.0%` Base → `58.0%` Ours (`80.9%` matches, `0.00%` invalid; Rules `31.0%`).
-- **Australia (100% unseen, 100 sealed cups):** `19.0%` Base → `53.0%` Ours (`77.0%` matches, `0.01%` invalid; Rules `19.0%`; `+13.0% [+1.0%, +25.0%]` over ExIt R2 SFT).
-- **South Africa (100% unseen, 100 sealed cups):** `5.0%` Base → `26.0%` Ours (`60.8%` matches, `0.06%` invalid; Rules `18.0%`).
+- **Headline (Pooled 300 World Cups):** **15.7%** (Base `openai/gpt-oss-20b`, 47/300) → **45.7%** (`Expert Iteration R2 + Confirmed-Tier GRPO`, 137/300), paired `+30.0% [+23.7%, +36.3%]` (2.9× Base; 2.0× hand-written Rules at `22.7%`).
+- **Unseen teams only (`SA + AUS`, 200 World Cups):** `12.0%` Base → `39.5%` Ours (paired `+27.5% [+20.0%, +35.0%]`; Rules `18.5%`).
+- **India (seen, 100 World Cups):** `23.0%` Base → `58.0%` Ours (`80.9%` matches, `0.00%` invalid; Rules `31.0%`).
+- **Australia (100% unseen, 100 World Cups):** `19.0%` Base → `53.0%` Ours (`77.0%` matches, `0.01%` invalid; Rules `19.0%`; `+13.0% [+1.0%, +25.0%]` over Expert Iteration R2 SFT).
+- **South Africa (100% unseen, 100 World Cups):** `5.0%` Base → `26.0%` Ours (`60.8%` matches, `0.06%` invalid; Rules `18.0%`).
 - **Pooled match win rate:** `58.7%` Base → `73.4%` Ours (`+0.907` matches/cup).
 - **Average invalid JSON / hallucination rate (lower is better):** `7.82%` Base → `0.02%` Ours.
 

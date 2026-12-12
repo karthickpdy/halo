@@ -2,15 +2,15 @@ schema: 1
 
 track: "ft-gpt-oss"
 partner_tracks: ["modal", "openrouter"]
-title: "Multi-Team Expert Iteration + Confirmed-Tier Offline GRPO for T20 Cricket Captaincy"
+title: "CrickSim: Multi-Team Expert Iteration + Confirmed-Tier Offline GRPO for T20 Cricket Captaincy"
 description: >-
   Post-trained openai/gpt-oss-20b with White Circle Halo 1.3.0 to captain a T20 World Cup cricket team
   across all five live JSON decisions (XI, toss, bowler/plan/field, per-batter aggression, next batter)
-  in a Cricsheet-calibrated simulator. After auditing simulator physics loopholes and four unsuccessful
-  earlier RL/self-play runs, we combined 2 rounds of cross-fitted multi-team Expert Iteration (trained on
-  6 teams with South Africa and Australia 100% held out) with KL-anchored Confirmed-Tier Offline GRPO on
-  114 zero-noise Bonferroni-confirmed preference groups. On 300 sealed World Cups (seeds 6200-6299, synced
-  dice, T=0), sealed cup win rate rose from 15.7% (Base) and 22.7% (hand-written Rules) to 45.7% (2.9x Base,
+  in CrickSim, our Cricsheet-calibrated simulator. After auditing simulator physics loopholes and four
+  unsuccessful earlier RL/self-play runs, we combined 2 rounds of cross-fitted multi-team Expert Iteration
+  (trained on 6 teams with South Africa and Australia 100% held out) with KL-anchored Confirmed-Tier Offline
+  GRPO on 114 zero-noise Bonferroni-confirmed preference groups. On 300 held-out World Cups (seeds 6200-6299,
+  synced dice, T=0), trophy win rate rose from 15.7% (Base) and 22.7% (hand-written Rules) to 45.7% (2.9x Base,
   2.0x Rules), invalid replies dropped from 7.82% to 0.02%, and zero-shot performance on completely unseen
   Australia reached 53.0% vs 19.0% Base and 19.0% Rules.
 base_commit: "4a6c0a60420262c1da8de11b32277a0d1bc1581b"
@@ -75,6 +75,7 @@ artifacts:
   - "cricket_captain/results/cups/sealed100"
   - "cricket_captain/results/cups/exit200"
   - "cricket_captain/results/rl/exit-r2-confirmed/stats.json"
+  - "cricket_captain/results/cricksim_x_15s.mp4"
   - "cricket_captain/docs/log.md"
 agents:
   - {name: "Antigravity", model: "gemini"}
