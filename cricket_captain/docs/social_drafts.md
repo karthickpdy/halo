@@ -8,86 +8,101 @@
 
 ## X (Twitter) Thread (Use Tweet 1 URL for `finetune.post` in `competition/submission.yaml`)
 
-### Tweet 1 (Attach `cricksim_x_15s.mp4` — NO link in Tweet 1!)
-I built **CrickSim** — a live T20 World Cup cricket simulator calibrated from real ball-by-ball match data — then post-trained `openai/gpt-oss-20b` with @WhiteCircleAI Halo to captain a team live (lineup, bowlers, field placements, batting risk every over).
+### Tweet 1 *(Attach `cricksim_x_15s.mp4` — NO link in Tweet 1!)*
+I'm not an ML researcher — I'm a builder and cricket fan who entered the @whitecircle Halo competition with a simple question:
 
-Across **300 held-out T20 World Cups** (identical match luck for every captain):
-- Base `gpt-oss-20b`: **15.7%** trophies (47 of 300 · 7.82% invalid calls)
-- Trained captain: **45.7%** trophies (**137 of 300** · **0.02%** invalid!)
+Can you teach an open-weight 20B LLM (`openai/gpt-oss-20b`) to actually captain a T20 World Cup?
 
-On **Australia** — a squad it NEVER saw in training: **53 of 100** vs **19 of 100** for Base.
+I built **CrickSim** from real match data, trained the model, and evaluated it across **300 held-out T20 World Cups** (same match luck for every captain):
+- Before training: **47 / 300** trophies (**15.7%**)
+- After training: **137 / 300** trophies (**45.7%**)
 
-You can play live right in your browser + watch 3D Hawk-Eye replays below 🧵👇
+And on **Australia** — a squad it NEVER saw once during training — it jumped from **19/100** to **53/100**.
 
-### Tweet 2 (Interactive Space Link + Why the First 4 Runs Failed)
-Play CrickSim live in your browser (zero installs, runs our Python engine via WebAssembly) and step through side-by-side 3D replays:
-https://huggingface.co/spaces/karthickpdy/cricket-captain-halo
-
-The real story: our first 4 post-training runs **failed** to beat our hand-coded strategy rules (stuck at 21–25%).
-
-Auditing the match logs caught 3 brutal bugs:
-1. A simulator loophole where promoting tailender Jasprit Bumrah up the batting order accidentally gave him star-batter stats.
-2. Naive offline GRPO without a KL anchor damaged shared tokens and hallucinated player names (`"Suryak Kumar Yadav"`, 9% invalid).
-3. Whole-match self-play across 512 World Cups had only **1.4%** state overlap once matches diverged after Over 1.
-
-### Tweet 3 (AlphaZero-Style Search & Distill)
-When you have a fast simulator, you don't need RL to guess moves in the dark — you can **compute** the right call.
-
-We fixed the game's tactics (verified zero fixed-strategy loopholes), trained across 6 World Cup squads while holding out **South Africa & Australia** completely, and ran 2 rounds of cross-fitted **Expert Iteration**:
-- Fast value model nominates 1 candidate move
-- 200–250 fresh full-match simulations confirm it actually wins more games
-- Lifted trophy wins **15.7% → 39.3%** (`0.05%` invalid).
-
-### Tweet 4 (114 Clean RL Groups Beat 2,900 Noisy Ones)
-Could RL still improve an already-strong SFT captain?
-
-We sampled 8 candidate calls across 2,908 live moments and ran a strict 2-stage paired confirmation test. 96% were statistical ties — leaving **just 114 zero-noise teaching moments** (44 confirmed tactical errors + 70 hallucination catches).
-
-12 minutes of KL-anchored Offline GRPO (`kl_beta=0.05`, Halo 1.3.0 on one Modal B200) pushed trophy wins **39.3% → 45.7%** — and **40% → 53%** on completely unseen Australia!
-
-### Tweet 5 (What It Actually Learned: Defense & Timing)
-Looking inside the match logs showed *why*:
-- Base `gpt-oss-20b` sets a defensive field **<1%** of the time and swings recklessly.
-- Our 114 clean RL groups taught **tactical restraint** across every squad: doubling defensive fields against settled batters (`9.4% → 19.4%` IND, `12.0% → 22.3%` unseen AUS, `25.6% → 37.0%` unseen SA) and cutting risky short-ball overs.
-
-On identical dice (`IND vs AUS`, seed 6246), Base collapsed to 102 all out; our trained captain paced India to 199/8, aimed Bumrah at the stumps for a `0/2` first over, and won a 3-run last-over thriller.
-
-### Tweet 6 (Open Weights, Dataset & Code)
-Everything is open-source, reproducible, and cost **~$23.50** on @modal_labs with @WhiteCircleAI Halo 1.3.0:
-
-- Play Live & 3D Replays: https://huggingface.co/spaces/karthickpdy/cricket-captain-halo
-- Merged Model (`bf16`): https://huggingface.co/karthickpdy/cricket-captain-gptoss-20b-exit-grpo
-- Full Dataset: https://huggingface.co/datasets/karthickpdy/cricket-captain-exit-grpo-data
-- Code: https://github.com/karthickpdy/halo/tree/work/cricket_captain
-
-Player ratings calibrated from Cricsheet (ODC-By). Try captaining India vs South Africa right in your browser!
+What I built, what broke along the way, and how you can play it yourself 🧵👇
 
 ---
 
-## LinkedIn Post (Attach `cricksim_x_15s.mp4`)
-
-**I built CrickSim — a T20 World Cup cricket simulator calibrated from real ball-by-ball data — then post-trained an open-weight 20B LLM (`openai/gpt-oss-20b`) to captain a full World Cup live.**
-
-Even if you've never watched cricket, T20 is a great AI decision-making benchmark: 8 national teams play a knockout tournament where a captain makes ~45 live risk/reward calls per match (starting XI, bowler & field placement every over, per-batter aggression, and next batter after each wicket), all in strict JSON.
-
-Evaluated across **300 held-out T20 World Cups** (identical random luck for every captain, with **South Africa and Australia** held out 100% from training):
-- **Base `gpt-oss-20b`:** 15.7% World Cups won (47 of 300 · 7.82% invalid / hallucinated calls)
-- **Hand-coded Rules AI:** 22.7% World Cups won (68 of 300)
-- **Our Trained Captain (Expert Iteration + Clean-Signal GRPO):** **45.7% World Cups won** (**137 of 300**, 73.4% match wins, **0.02%** invalid)
-- **Zero-shot on completely unseen Australia:** **53 of 100** vs **19 of 100** for Base
-
-**Three engineering lessons from the 4 runs that failed before this worked:**
-1. **Audit your environment before throwing more GPUs at it.** Our first runs couldn't beat the rules engine because the original simulator had flat tactics — plus a subtle bug where promoting bowler Jasprit Bumrah up the batting order accidentally gave him star-batter stats.
-2. **When you have a simulator, search & distill before RL.** Two rounds of AlphaZero-style cross-fitted Expert Iteration (verifying every nominated move on 200–250 fresh full-match simulations across 6 teams) lifted trophy wins from 15.7% → 39.3%.
-3. **114 zero-noise RL examples beat 2,900 noisy ones.** Earlier GRPO attempts either broke player names (without KL) or stalled on Monte Carlo noise. By filtering out 96% of statistical ties with two-stage confirmation and running KL-anchored Offline GRPO (White Circle Halo 1.3.0 on one Modal B200, 12 minutes), the model learned consistent **tactical restraint** — doubling defensive field placements against settled batters across seen and unseen teams alike, pushing trophy wins from 39.3% → **45.7%**.
-
-Total Modal compute spend for the final pipeline + 300-World-Cup evaluation: **~$23.50**.
-
-You can **play CrickSim live right in your browser** (zero installs — runs our exact Python simulator in WebAssembly) or step through side-by-side 3D Hawk-Eye match replays on Hugging Face Spaces:
+### Tweet 2 *(Drop the live Space link right here)*
+First — you can actually **play CrickSim live right in your browser** (zero installs) and watch 3D replays of the AI vs itself on identical dice:
 https://huggingface.co/spaces/karthickpdy/cricket-captain-halo
 
-Open-weight model & datasets on Hugging Face:
+Even if you don't follow cricket, the game is a 20-turn risk/reward strategy puzzle:
+- Pick your starting 11
+- Every over, choose your bowler, bowling target, and attacking vs defensive field
+- When batting, decide when to play safe vs swing for the fences
+
+Every decision is a live JSON call from the model.
+
+---
+
+### Tweet 3 *(The relatable failure story)*
+The honest part: **my first 4 training runs completely flopped.**
+
+The model kept stalling around basic hand-written rules. Looking closely at the match logs taught me way more than tweaking hyperparameters:
+- I caught a hilarious bug in my own simulator where promoting bowler Jasprit Bumrah up the batting order accidentally turned him into a star batter.
+- An early RL run broke the model's formatting and had it hallucinating player names like `"Suryak Kumar Yadav"`.
+- Letting the model play full games against itself mostly generated noise because one move in Over 1 sends two games down totally different paths.
+
+---
+
+### Tweet 4 *(Training styles anyone can understand)*
+Once the game mechanics were fixed, two simple training ideas unlocked the whole jump:
+
+1. **Let the simulator be the coach (Expert Iteration):** Instead of making the model guess blindly, we replayed tough match situations 200+ times in the simulator to see which call *actually* won more games, then fine-tuned the model on those verified calls. That alone jumped wins from **15.7% → 39.3%**.
+
+2. **A tiny, clean RL polish:** Most cricket calls are close coin flips. When we threw away 96% of noisy moments and ran just **12 minutes of RL (GRPO)** on **114 crystal-clear mistakes**, trophy wins jumped again from **39.3% → 45.7%** (and **40% → 53%** on unseen Australia).
+
+---
+
+### Tweet 5 *(What it actually learned — real cricket, not just stats)*
+The coolest part was watching *how* the model's cricket brain changed.
+
+Before training, `gpt-oss-20b` swung wildly and set a defensive field less than **1%** of the time.
+
+After training, it learned real tactical restraint — across teams it had never even seen:
+- Spreading fielders to the boundary rope against set hitters
+- Cutting back on risky short-pitched overs
+- Targeting the stumps with Bumrah at key moments (turning a 9-wicket blowout against Australia into a 3-run last-over thriller on the exact same dice)
+
+---
+
+### Tweet 6 *(Humble wrap-up + open-source links)*
+Total GPU bill for the final training + 300-World-Cup eval was **~$23.50** on @modal using @whitecircle Halo 1.3.0, with player ratings built from public Cricsheet data.
+
+If you want the deeper engineering writeup, open weights, or want to try captaining India vs South Africa yourself:
+- Play Live & 3D Replays: https://huggingface.co/spaces/karthickpdy/cricket-captain-halo
+- Model Weights: https://huggingface.co/karthickpdy/cricket-captain-gptoss-20b-exit-grpo
+- Training Data: https://huggingface.co/datasets/karthickpdy/cricket-captain-exit-grpo-data
+- Code: https://github.com/karthickpdy/halo/tree/work/cricket_captain
+
+Would love to see if anyone can out-captain the model in the Play Live tab!
+
+---
+
+## LinkedIn Post *(Attach `cricksim_x_15s.mp4`)*
+
+**I'm not an ML researcher — I'm a builder and cricket fan who wanted to see if you can teach an open-weight 20B LLM (`openai/gpt-oss-20b`) to actually captain a T20 World Cup.**
+
+For the White Circle Halo competition, I built **CrickSim** — a live T20 World Cup cricket simulator calibrated from real historical ball-by-ball data (Cricsheet) — and set out to train the model to make every live captaincy call: picking the starting 11, choosing bowlers and field placements every over, and managing batting risk on every ball.
+
+Evaluated across **300 held-out T20 World Cups** (identical match luck for every captain, with **South Africa and Australia** held out 100% from training):
+- **Before training (Base `gpt-oss-20b`):** 47 / 300 trophies (**15.7%**, with 7.82% invalid / hallucinated calls)
+- **After training:** **137 / 300 trophies (45.7%)**, winning 73.4% of individual matches with just **0.02%** invalid calls
+- **On Australia (a squad it never saw once during training):** jumped from **19/100** to **53/100**
+
+**What broke along the way — and what actually worked:**
+- **My first 4 training runs flopped.** Auditing the match logs taught me way more than blindly turning knobs: I found a funny simulator bug where promoting bowler Jasprit Bumrah up the batting order accidentally gave him star-batter stats, and an unanchored RL run that started hallucinating player names like `"Suryak Kumar Yadav"`.
+- **Let the simulator be the coach (Expert Iteration):** Instead of making the model guess blindly through trial-and-error, we replayed tough situations 200+ times in the simulator to find the call that actually won more games, then fine-tuned the model on those verified calls. That lifted trophy wins from **15.7% → 39.3%**.
+- **114 clean RL mistakes beat thousands of noisy ones:** Most cricket moments are close coin flips. Filtering out 96% of noisy ties and running just **12 minutes of RL (GRPO)** with White Circle Halo on **114 crystal-clear mistakes** taught the model real tactical restraint — doubling defensive field placements against settled batters and pushing wins from **39.3% → 45.7%** (and **40% → 53%** on unseen Australia).
+
+Total Modal GPU bill for the final training + 300-World-Cup evaluation: **~$23.50**.
+
+You can **play CrickSim live right in your browser** (zero installs — runs our Python engine in WebAssembly), watch side-by-side 3D Hawk-Eye replays on identical luck, or read the full writeup here:
+https://huggingface.co/spaces/karthickpdy/cricket-captain-halo
+
+Open-weight model & dataset on Hugging Face:
 - Model: https://huggingface.co/karthickpdy/cricket-captain-gptoss-20b-exit-grpo
 - Dataset: https://huggingface.co/datasets/karthickpdy/cricket-captain-exit-grpo-data
 
-#MachineLearning #LLM #ReinforcementLearning #GRPO #PostTraining #OpenSourceAI #WhiteCircleHalo #Modal
+#MachineLearning #LLM #ReinforcementLearning #GRPO #PostTraining #OpenSourceAI #Cricket #Modal #WhiteCircle
