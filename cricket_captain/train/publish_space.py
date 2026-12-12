@@ -14,11 +14,23 @@ import pathlib
 import shutil
 import tempfile
 
-from huggingface_hub import HfApi
-
 HERE = pathlib.Path(__file__).resolve().parent
 PKG = HERE.parent
 SPACE_SRC = PKG / "space"
+WEB_SRC = PKG / "web"
+
+WASM_PKG_FILES = (
+    "__init__.py",
+    "ballmodel.py",
+    "cricsheet.py",
+    "mechanics.py",
+    "squads.py",
+    "engine.py",
+    "records.py",
+    "game.py",
+    "tournament.py",
+    "server.py",
+)
 
 EXCLUDE_DIRS = {"__pycache__", "runs", "data", "train", "tests", "docs", "results", ".pytest_cache"}
 
@@ -41,34 +53,6 @@ Interactive writeup, 300-tournament benchmark explorer, and same-luck India matc
 - **Data Attribution:** Ball-by-ball cricket data from [Cricsheet](https://cricsheet.org) (ODC-By).
 """
 
-STATIC_PLAY_REPLACEMENT = """    <!-- TAB 4: PLAY LIVE -->
-    <section id="tab-play" class="tab-panel">
-      <article class="article">
-        <header class="article-header">
-          <h1>Play Captain's Call locally in 10 seconds</h1>
-          <div class="article-byline">100% Python standard library &middot; zero pip installs &middot; runs on macOS, Linux, or Windows</div>
-        </header>
-        <section>
-          <p>
-            The live playable T20 World Cup game runs on our Cricsheet-calibrated Python engine with zero third-party
-            dependencies. Clone the repository and start the local server to play a 2-minute World Cup Final or a full
-            8-team tournament right in your browser:
-          </p>
-          <pre class="code">git clone -b work https://github.com/karthickpdy/halo.git
-cd halo
-python3 -m cricket_captain.space.server --host 127.0.0.1 --port 7860
-# Then open http://127.0.0.1:7860/play in your browser</pre>
-          <div class="note-box" style="margin-top:20px;">
-            <strong>What happens on first launch:</strong> The engine downloads public Cricsheet T20I/IPL ball-by-ball
-            JSON files (~20 MB, ODC-By) and fits player ratings in a few seconds. You then pick your Starting XI, call
-            the coin toss, and manage every over (batting aggression, bowler selection, bowling plan, and field setting)
-            using the exact same interface our fine-tuned <code>gpt-oss-20b</code> model plays.
-          </div>
-        </section>
-      </article>
-    </section>"""
-
-
 def stage_static(dest: pathlib.Path) -> int:
     (dest / "README.md").write_text(STATIC_README)
     shutil.copy2(SPACE_SRC / "style.css", dest / "style.css")
@@ -78,22 +62,39 @@ def stage_static(dest: pathlib.Path) -> int:
     html = html.replace('href="/space/style.css"', 'href="./style.css"')
     html = html.replace('src="/space/hawkeye.js"', 'src="./hawkeye.js"')
     html = html.replace('src="/space/app.js"', 'src="./app.js"')
-    # Replace the localhost iframe Play tab with clean zero-dep local play instructions
-    start_marker = "    <!-- TAB 4: PLAY LIVE -->"
-    end_marker = "    </section>\n  </main>"
-    assert start_marker in html and end_marker in html, "Could not locate Play Live tab markers"
-    s_idx = html.index(start_marker)
-    e_idx = html.index(end_marker) + len("    </section>")
-    html = html[:s_idx] + STATIC_PLAY_REPLACEMENT + html[e_idx:]
+    html = html.replace('href="/play"', 'href="./play.html"')
+    html = html.replace('data-src="/play"', 'data-src="./play.html"')
     (dest / "index.html").write_text(html)
 
     js = (SPACE_SRC / "app.js").read_text()
     js = js.replace('fetch("/space/data/replays.json")', 'fetch("./data/replays.json")')
     (dest / "app.js").write_text(js)
 
+    # Live in-browser playable game powered by Pyodide WebAssembly + exact Python engine
+    shutil.copy2(WEB_SRC / "style.css", dest / "play_style.css")
+    shutil.copy2(WEB_SRC / "app.js", dest / "play_app.js")
+    shutil.copy2(SPACE_SRC / "pyodide_bridge.js", dest / "pyodide_bridge.js")
+
+    play_html = (WEB_SRC / "index.html").read_text()
+    play_html = play_html.replace('href="/style.css"', 'href="./play_style.css"')
+    play_html = play_html.replace('src="/hawkeye.js"', 'src="./hawkeye.js"')
+    play_html = play_html.replace(
+        '<script src="/app.js"></script>',
+        '<script src="./pyodide_bridge.js"></script>\n<script src="./play_app.js"></script>',
+    )
+    (dest / "play.html").write_text(play_html)
+
     (dest / "data").mkdir(parents=True, exist_ok=True)
     shutil.copy2(SPACE_SRC / "data" / "replays.json", dest / "data" / "replays.json")
-    return 6
+    shutil.copy2(SPACE_SRC / "data" / "wc_models.json", dest / "data" / "wc_models.json")
+
+    py_dst = dest / "py"
+    py_dst.mkdir(parents=True, exist_ok=True)
+    for name in WASM_PKG_FILES:
+        shutil.copy2(PKG / name, py_dst / name)
+    shutil.copy2(SPACE_SRC / "wasm_runtime.py", py_dst / "wasm_runtime.py")
+
+    return sum(1 for p in dest.rglob("*") if p.is_file())
 
 
 def stage_docker(dest: pathlib.Path) -> int:
@@ -123,7 +124,19 @@ def main():
     ap.add_argument("--repo", default="karthickpdy/cricket-captain-halo")
     ap.add_argument("--sdk", choices=("static", "docker"), default="static")
     ap.add_argument("--private", action="store_true")
+    ap.add_argument("--stage-only", help="Stage the Space into this local directory without uploading")
     args = ap.parse_args()
+
+    if args.stage_only:
+        dest = pathlib.Path(args.stage_only)
+        if dest.exists():
+            shutil.rmtree(dest)
+        dest.mkdir(parents=True, exist_ok=True)
+        n = stage_static(dest) if args.sdk == "static" else stage_docker(dest)
+        print(f"Staged {n} files ({args.sdk}) into {dest}")
+        return
+
+    from huggingface_hub import HfApi
 
     api = HfApi()
     who = api.whoami()
@@ -137,7 +150,7 @@ def main():
             folder_path=str(stage),
             repo_id=args.repo,
             repo_type="space",
-            commit_message=f"Publish Captain's Call interactive showcase ({args.sdk} Space)",
+            commit_message=f"Publish Captain's Call interactive showcase with live Pyodide play ({args.sdk} Space)",
         )
     print(f"Done! Live Space URL: https://huggingface.co/spaces/{args.repo}")
 
