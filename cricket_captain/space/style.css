@@ -1238,14 +1238,139 @@ tr.row-win td { color: var(--ink); font-weight: 600; }
 }
 
 /* ---------------- LONG-FORM WRITEUP ---------------- */
+.writeup-layout {
+  display: grid;
+  grid-template-columns: 230px minmax(0, 1fr);
+  gap: 40px;
+  align-items: start;
+}
+.writeup-toc {
+  position: sticky;
+  top: 82px;
+  padding: 16px 16px 18px;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+}
+.toc-title {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  margin-bottom: 10px;
+}
+.toc-links {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: 16px;
+}
+.toc-links a {
+  text-decoration: none;
+  font-size: 13px;
+  color: var(--ink-2);
+  padding: 6px 9px;
+  border-radius: 6px;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+.toc-links a:hover {
+  background: var(--recessed);
+  color: var(--ink);
+}
+.toc-links a.active {
+  background: var(--forest-tint);
+  color: var(--forest);
+  font-weight: 600;
+}
+.toc-cta {
+  display: grid;
+  gap: 8px;
+  padding-top: 14px;
+  border-top: 1px solid var(--rule);
+}
 .article {
   max-width: 72ch;
-  margin: 0 auto;
 }
 .article-header {
   padding-bottom: 24px;
   border-bottom: 1px solid var(--rule);
   margin-bottom: 32px;
+}
+.article-deck {
+  font-size: 16.5px;
+  line-height: 1.62;
+  color: var(--ink-2);
+  margin: 14px 0 0;
+}
+.article section {
+  scroll-margin-top: 84px;
+  margin-bottom: 40px;
+  padding-bottom: 28px;
+  border-bottom: 1px solid #ece8df;
+}
+.article section:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+.exp-badge {
+  display: inline-block;
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.exp-badge.fail {
+  background: var(--leather-tint);
+  color: var(--leather);
+}
+.cricket-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 16px;
+}
+.cricket-card {
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  padding: 16px 18px;
+}
+.cc-tag {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--forest);
+  margin-bottom: 6px;
+}
+.cricket-card h4 {
+  font-family: var(--serif);
+  font-size: 18px;
+  font-weight: 600;
+  margin: 0 0 6px;
+  color: var(--ink);
+  line-height: 1.25;
+}
+.cricket-card p {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--ink-2);
+}
+.inline-link {
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  font-weight: 600;
+  color: var(--forest);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
 }
 .article-header h1 {
   font-family: var(--serif);
@@ -1364,11 +1489,11 @@ footer {
 }
 
 @media (max-width: 1020px) {
-  .replay-studio { grid-template-columns: 1fr; }
-  .replay-rail { position: static; }
+  .replay-studio, .writeup-layout { grid-template-columns: 1fr; }
+  .replay-rail, .writeup-toc { position: static; }
 }
 @media (max-width: 860px) {
-  .stat-ledger, .primer-cols, .decisions-list, .tactic-grid, .replay-tabs, .hawk-split, .compare-3, .paired-strip {
+  .stat-ledger, .primer-cols, .decisions-list, .tactic-grid, .replay-tabs, .hawk-split, .compare-3, .paired-strip, .cricket-cards {
     grid-template-columns: 1fr;
   }
   .stat-col { border-right: 0; padding-right: 0; border-bottom: 1px solid rgba(255,255,255,0.14); padding-bottom: 16px; }

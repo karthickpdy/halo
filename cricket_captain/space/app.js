@@ -694,4 +694,23 @@
     if (playTimer) { stopAutoPlay(); return; }
     startAutoPlay();
   });
+
+  // Active section highlight in Writeup sticky TOC
+  const tocLinks = Array.from(document.querySelectorAll("#writeupToc a"));
+  if (tocLinks.length) {
+    const sections = tocLinks.map(a => document.querySelector(a.getAttribute("href"))).filter(Boolean);
+    const updateToc = () => {
+      const tab = document.getElementById("tab-writeup");
+      if (!tab || !tab.classList.contains("active")) return;
+      let activeId = sections[0] ? sections[0].id : "";
+      for (const sec of sections) {
+        if (sec.getBoundingClientRect().top <= 130) activeId = sec.id;
+      }
+      tocLinks.forEach(a => a.classList.toggle("active", a.getAttribute("href") === "#" + activeId));
+    };
+    window.addEventListener("scroll", updateToc, { passive: true });
+    tocLinks.forEach(a => a.addEventListener("click", () => {
+      tocLinks.forEach(x => x.classList.toggle("active", x === a));
+    }));
+  }
 })();
