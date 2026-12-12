@@ -76,12 +76,21 @@
   // Tabs
   const tabBtns = document.querySelectorAll(".tab-btn");
   const tabPanels = document.querySelectorAll(".tab-panel");
+  const mainWrap = document.querySelector("main.wrap");
   function activateTab(id) {
     tabBtns.forEach(b => b.classList.toggle("active", b.dataset.tab === id));
     tabPanels.forEach(p => p.classList.toggle("active", p.id === "tab-" + id));
+    if (mainWrap) mainWrap.classList.toggle("wide-mode", id === "replays" || id === "play");
     if (id === "play") {
       const f = document.getElementById("playFrame");
       if (f && !f.src) f.src = f.dataset.src;
+    }
+    if (id === "replays") {
+      if (REPLAYS.length) {
+        setTimeout(() => startAutoPlay(), 60);
+      }
+    } else {
+      stopAutoPlay();
     }
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -96,8 +105,9 @@
       const w = Math.min(100, (r.pct / maxScale) * 100);
       const loX = Math.min(100, (r.lo / maxScale) * 100);
       const hiX = Math.min(100, (r.hi / maxScale) * 100);
+      const isWin = r.key === "grpo";
       return `
-        <div class="bar-row">
+        <div class="bar-row ${isWin ? "is-winner" : ""}">
           <div class="bar-label">${r.name}<small>${r.sub}</small></div>
           <div class="bar-track">
             <div class="bar-fill ${r.key}" style="width:${w.toFixed(1)}%"></div>
@@ -109,8 +119,9 @@
     }).join("");
     document.getElementById("pairedStrip").innerHTML = s.paired.map(p => `
       <div class="paired-item">
-        <span>${p.label}:</span> <strong>${p.val}</strong>
-        <span class="note">(${p.sub})</span>
+        <span class="p-lbl">${p.label}</span>
+        <strong>${p.val}</strong>
+        <span class="note">${p.sub}</span>
       </div>
     `).join("");
   }
@@ -144,7 +155,7 @@
   }
   document.getElementById("tacticGrid").innerHTML = TACTICS.map(t => `
     <div class="tactic-col">
-      <div class="tactic-head"><h4>${t.team}</h4><span class="tactic-meta">${t.tag}</span></div>
+      <div class="tactic-head"><h4>${t.team}</h4><span class="tactic-meta ${t.tag.includes("unseen") ? "unseen" : ""}">${t.tag}</span></div>
       ${miniBlock("Defensive field", t.defField, ["#a8b0ab", "#a66c26", "#1b4d3e"], 45)}
       ${miniBlock("Short-pitched plan", t.shortPlan, ["#a8b0ab", "#a66c26", "#355e7a"], 40)}
       ${miniBlock("Attacking field", t.attField, ["#a8b0ab", "#a66c26", "#1b4d3e"], 50)}
@@ -153,10 +164,10 @@
 
   // Full table
   const fullRows = [
-    ["All 300 tests", "Base gpt-oss-20b", "47/300 (15.7% [12-20%])", "704/1200 (58.7%)", "7.82%", "—", "—", false],
-    ["All 300 tests", "Hand-Written Rules AI", "68/300 (22.7% [18-28%])", "751/1222 (61.5%)", "0.00%", "—", "—", false],
-    ["All 300 tests", "Expert Iteration (R2)", "118/300 (39.3% [34-45%])", "943/1316 (71.7%)", "0.05%", "+23.7% [+17.7, +29.7]", "+16.7% [+10.0, +23.3]", false],
-    ["All 300 tests", "ExIt R2 + Clean GRPO", "137/300 (45.7% [40-51%])", "976/1330 (73.4%)", "0.02%", "+30.0% [+23.7, +36.3]", "+23.0% [+16.3, +29.3]", true],
+    ["All 300 World Cups", "Base gpt-oss-20b", "47/300 (15.7% [12-20%])", "704/1200 (58.7%)", "7.82%", "—", "—", false],
+    ["All 300 World Cups", "Hand-Written Rules AI", "68/300 (22.7% [18-28%])", "751/1222 (61.5%)", "0.00%", "—", "—", false],
+    ["All 300 World Cups", "Expert Iteration (R2)", "118/300 (39.3% [34-45%])", "943/1316 (71.7%)", "0.05%", "+23.7% [+17.7, +29.7]", "+16.7% [+10.0, +23.3]", false],
+    ["All 300 World Cups", "ExIt R2 + Clean GRPO", "137/300 (45.7% [40-51%])", "976/1330 (73.4%)", "0.02%", "+30.0% [+23.7, +36.3]", "+23.0% [+16.3, +29.3]", true],
     ["India · seen (100)", "ExIt R2 + Clean GRPO", "58/100 (58.0% [48-67%])", "373/461 (80.9%)", "0.00%", "+35.0% [+22.0, +47.0]", "+27.0% [+15.0, +39.0]", true],
     ["Australia · unseen (100)", "ExIt R2 + Clean GRPO", "53/100 (53.0% [43-62%])", "355/461 (77.0%)", "0.01%", "+34.0% [+22.0, +45.0]", "+34.0% [+23.0, +45.0]", true],
     ["South Africa · unseen (100)", "ExIt R2 + Clean GRPO", "26/100 (26.0% [18-35%])", "248/408 (60.8%)", "0.06%", "+21.0% [+12.0, +30.0]", "+8.0% [-3.0, +19.0]", true],
@@ -205,6 +216,11 @@
     ],
     ind_sa_6221: [
       {
+        inn: 0, over: 13, tag: "Inn 1 · Over 13 · Middle-over spin",
+        title: "Controlling the turning track with Axar",
+        summary: "Base conceded 12/0 with Kuldeep Yadav as South Africa rebuilt. Our captain turned to Axar Patel on the turning surface and squeezed them to just 3/0."
+      },
+      {
         inn: 0, over: 19, tag: "Inn 1 · Over 19 · Hunting the tail",
         title: "Short pace + attacking field vs tailenders",
         summary: "Base bowled Arshdeep Singh with a standard balanced field and conceded 11/0 to South Africa's lower order. Our captain brought on Bumrah (short + attacking field) for 1/1, bowling SA out for 93."
@@ -213,11 +229,6 @@
         inn: 1, over: 9, tag: "Inn 2 · Over 9 · Reading a low target",
         title: "Safe rotation beats blind attacking",
         summary: "Chasing only 94 on a tricky pitch, Base kept attacking and collapsed to 85 all out (2/1 in Over 9). Our captain told Rohit Sharma and Rishabh Pant to simply rotate strike — scoring 13/0 risk-free to win by 9 wickets."
-      },
-      {
-        inn: 0, over: 13, tag: "Inn 1 · Over 13 · Middle-over spin",
-        title: "Controlling the turning track with Axar",
-        summary: "Base conceded 12/0 with Kuldeep Yadav as South Africa rebuilt. Our captain turned to Axar Patel on the turning surface and squeezed them to just 3/0."
       }
     ]
   };
@@ -238,10 +249,31 @@
     if (cg && !hawkGrpo) hawkGrpo = new window.HawkEyePitch(cg, { label: "Trained Captain" });
   }
 
+  function renderBallStrip(elId, balls) {
+    const el = document.getElementById(elId);
+    if (!el) return;
+    if (!balls || !balls.length) {
+      el.innerHTML = `<span style="font-size:11.5px;color:var(--muted);">No balls bowled in this over</span>`;
+      return;
+    }
+    el.innerHTML = balls.map(b => {
+      const o = String(b.o ?? b.outcome ?? "0");
+      const r = Number(b.r ?? b.runs ?? 0);
+      const w = Boolean(b.w ?? b.wicket ?? (o === "W"));
+      let cls = "ball-pip";
+      let txt = o === "0" ? "•" : o;
+      if (w) { cls += " wkt"; txt = "W"; }
+      else if (r >= 6 || o === "6") { cls += " six"; txt = "6"; }
+      else if (r === 4 || o === "4") { cls += " four"; txt = "4"; }
+      else if (o === "0") { cls += " dot"; }
+      return `<span class="${cls}">${txt}</span>`;
+    }).join("");
+  }
+
   function renderHawkSplit(match) {
     ensureHawkEyes();
     if (!hawkBase || !hawkGrpo) return;
-    const driveOne = (hawk, key, metaId) => {
+    const driveOne = (hawk, key, metaId, ballsId) => {
       const data = match.captains[key];
       const inn = data.innings[curInnIdx];
       const wList = (inn && inn.worm) || [];
@@ -261,34 +293,113 @@
           ? `Ov ${ovObj.over}: ${ovObj.runs}r/${ovObj.wickets}w (${ovObj.bowler})`
           : "Innings complete";
       }
+      const balls = (ovObj && ovObj.balls) || [];
+      renderBallStrip(ballsId, balls);
       hawk.setHeader(ovObj ? `${inn.batting} ${ovObj.score}/${ovObj.total_wickets} · ${ovObj.bowler}` : `${inn.batting} ${inn.runs}/${inn.wickets}`);
-      hawk.playOver((ovObj && ovObj.balls) || [], { field, plan });
+      hawk.playOver(balls, { field, plan });
     };
-    driveOne(hawkBase, "base", "hawkBaseMeta");
-    driveOne(hawkGrpo, "grpo", "hawkGrpoMeta");
+    driveOne(hawkBase, "base", "hawkBaseMeta", "hawkBaseBalls");
+    driveOne(hawkGrpo, "grpo", "hawkGrpoMeta", "hawkGrpoBalls");
+  }
+
+  const OVER_MS = 4200;
+
+  function restartProgressBar() {
+    const fill = document.getElementById("playerProgressFill");
+    if (!fill) return;
+    fill.classList.remove("animating");
+    void fill.offsetWidth;
+    if (playTimer) fill.classList.add("animating");
+  }
+
+  function updatePlayerUI() {
+    const bar = document.getElementById("playerBar");
+    const btn = document.getElementById("autoPlayBtn");
+    const txt = document.getElementById("playerStatusText");
+    const playing = Boolean(playTimer);
+    if (bar) bar.classList.toggle("is-playing", playing);
+    if (btn) btn.innerHTML = playing ? "&#10074;&#10074; Pause" : "&#9654; Play";
+    if (txt) txt.textContent = playing ? `Playing · Inn ${curInnIdx + 1} Ov ${curOver}` : `Paused · Inn ${curInnIdx + 1} Ov ${curOver}`;
   }
 
   function stopAutoPlay() {
     if (playTimer) { clearInterval(playTimer); playTimer = null; }
-    const b = document.getElementById("autoPlayBtn");
-    if (b) b.textContent = "Play over-by-over";
+    updatePlayerUI();
+    restartProgressBar();
+    if (REPLAYS.length) {
+      renderKeyMoments(REPLAYS[curMatchIdx]);
+      renderOverGrid(REPLAYS[curMatchIdx]);
+    }
+  }
+
+  function startAutoPlay() {
+    if (!REPLAYS.length) return;
+    if (playTimer) clearInterval(playTimer);
+    playTimer = setInterval(() => {
+      const replaysTab = document.getElementById("tab-replays");
+      if (!replaysTab || !replaysTab.classList.contains("active")) {
+        stopAutoPlay();
+        return;
+      }
+      if (curOver < 20) {
+        curOver += 1;
+      } else if (curInnIdx === 0) {
+        curInnIdx = 1;
+        curOver = 1;
+        document.querySelectorAll("#innPills .seg-btn").forEach((x, idx) => x.classList.toggle("active", idx === curInnIdx));
+      } else {
+        // Loop cleanly back to the match's opening turning point
+        const firstKm = (KEY_MOMENTS[REPLAYS[curMatchIdx].id] || [{ inn: 0, over: 1 }])[0];
+        curInnIdx = firstKm.inn;
+        curOver = firstKm.over;
+        document.querySelectorAll("#innPills .seg-btn").forEach((x, idx) => x.classList.toggle("active", idx === curInnIdx));
+      }
+      renderReplay();
+      updatePlayerUI();
+      restartProgressBar();
+    }, OVER_MS);
+    renderReplay();
+    updatePlayerUI();
+    restartProgressBar();
   }
 
   function renderKeyMoments(match) {
     const kms = KEY_MOMENTS[match.id] || [];
     const box = document.getElementById("keyMomentsBox");
     if (!box || !kms.length) return;
-    const activeKm = kms.find(k => k.inn === curInnIdx && k.over === curOver);
-    const pillsHtml = kms.map((k, idx) => `
-      <button class="km-btn ${k.inn === curInnIdx && k.over === curOver ? "active" : ""}" data-km="${idx}">
-        <small>${k.tag}</small>
-        <strong>${k.title}</strong>
-      </button>
-    `).join("");
-    const spotHtml = activeKm
-      ? `<div class="km-note"><strong>Why this over mattered:</strong> ${activeKm.summary}</div>`
-      : `<div class="km-note">Inspecting Innings ${curInnIdx + 1}, Over ${curOver}. Select any of the three key turning-point decisions above to jump straight to the calls that swung the match.</div>`;
-    box.innerHTML = `<div class="km-heading">Key cricket decisions that swung this match</div><div class="km-pills">${pillsHtml}</div>${spotHtml}`;
+    const curPos = curInnIdx * 20 + curOver;
+    const exactIdx = kms.findIndex(k => k.inn === curInnIdx && k.over === curOver);
+    let activeIdx = exactIdx;
+    if (activeIdx === -1) {
+      // Keep the most recent chapter passed highlighted while playing through subsequent overs
+      activeIdx = 0;
+      kms.forEach((k, idx) => {
+        if (k.inn * 20 + k.over <= curPos) activeIdx = idx;
+      });
+    }
+    const activeKm = kms[activeIdx];
+    const isExact = exactIdx !== -1;
+    const isPlaying = Boolean(playTimer);
+    const pillsHtml = kms.map((k, idx) => {
+      const isCur = idx === activeIdx;
+      const cls = `km-btn${isCur ? " active" : ""}${isCur && isPlaying ? " is-running" : ""}`;
+      const livePill = isCur
+        ? `<span class="km-live-tag">${isPlaying ? `● Playing · Ov ${curOver}` : (isExact ? "Viewing" : `At Ov ${curOver}`)}</span>`
+        : "";
+      return `
+        <button class="${cls}" data-km="${idx}">
+          <span class="km-idx">${idx + 1}</span>
+          <span>
+            <span class="km-tag-row"><small>${k.tag}</small>${livePill}</span>
+            <strong>${k.title}</strong>
+          </span>
+        </button>
+      `;
+    }).join("");
+    const spotHtml = isExact
+      ? `<div class="km-note"><strong>Why this over mattered</strong>${activeKm.summary}</div>`
+      : `<div class="km-note"><strong>Innings ${curInnIdx + 1}, Over ${curOver} (following Ch. ${activeIdx + 1})</strong>${activeKm.summary}</div>`;
+    box.innerHTML = `<div class="km-pills">${pillsHtml}</div>${spotHtml}`;
     box.querySelectorAll("[data-km]").forEach(btn => {
       btn.addEventListener("click", () => {
         stopAutoPlay();
@@ -301,9 +412,72 @@
     });
   }
 
+  function renderOverGrid(match) {
+    const grid = document.getElementById("overGrid");
+    if (!grid) return;
+    const kms = KEY_MOMENTS[match.id] || [];
+    const keyOvers = new Set(kms.filter(k => k.inn === curInnIdx).map(k => k.over));
+    const isPlaying = Boolean(playTimer);
+    let html = "";
+    for (let ov = 1; ov <= 20; ov++) {
+      const cls = `ov-cell${ov === curOver ? " active" : ""}${ov === curOver && isPlaying ? " is-live" : ""}${keyOvers.has(ov) ? " is-key" : ""}`;
+      html += `<button class="${cls}" data-ov="${ov}" title="Over ${ov}${keyOvers.has(ov) ? " (Turning point)" : ""}">${ov}</button>`;
+    }
+    grid.innerHTML = html;
+    grid.querySelectorAll("[data-ov]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        stopAutoPlay();
+        curOver = Number(btn.dataset.ov);
+        renderReplay();
+      });
+    });
+  }
+
+  function formatDecisionChips(call, humanBatting) {
+    if (!call) return `<div class="call-pills"><span class="call-chip" style="color:var(--muted);font-weight:500;">No call at Over ${curOver}</span></div>`;
+    if (!call.valid) {
+      return `
+        <div class="call-pills"><span class="call-chip bad">Invalid fallback</span></div>
+        <details class="raw-json-toggle"><summary>Inspect raw reply</summary><div class="call-box invalid">${String(call.reply + "\n" + (call.error || "")).replace(/</g, "&lt;")}</div></details>
+      `;
+    }
+    const a = call.action || {};
+    const chips = [];
+    const cap = s => String(s || "").replace(/_/g, " ").replace(/^\w/, c => c.toUpperCase());
+    if (humanBatting) {
+      if (a.aggression && typeof a.aggression === "object") {
+        Object.entries(a.aggression).forEach(([player, lvl]) => {
+          const shortName = player.split(" ").slice(-1)[0];
+          chips.push(`${shortName}: ${cap(lvl)}`);
+        });
+      } else {
+        if (a.striker) chips.push(`Striker: ${cap(a.striker)}`);
+        if (a.non_striker) chips.push(`Partner: ${cap(a.non_striker)}`);
+        if (!chips.length) {
+          Object.entries(a).forEach(([k, v]) => {
+            if (typeof v === "object" && v !== null) {
+              Object.entries(v).forEach(([sk, sv]) => chips.push(`${sk.split(" ").slice(-1)[0]}: ${cap(sv)}`));
+            } else {
+              chips.push(`${cap(k)}: ${cap(v)}`);
+            }
+          });
+        }
+      }
+    } else {
+      if (a.bowler) chips.push(a.bowler);
+      if (a.plan) chips.push(`${cap(a.plan)} plan`);
+      if (a.field) chips.push(`${cap(a.field)} field`);
+    }
+    const raw = JSON.stringify(a).replace(/</g, "&lt;");
+    return `
+      <div class="call-pills">${chips.map(ch => `<span class="call-chip">${ch}</span>`).join("")}</div>
+      <details class="raw-json-toggle"><summary>Raw JSON</summary><div class="call-box">${raw}</div></details>
+    `;
+  }
+
   function renderWorm(match) {
     const svg = document.getElementById("wormSvg");
-    const W = 900, H = 230, PL = 44, PR = 20, PT = 14, PB = 26;
+    const W = 900, H = 210, PL = 44, PR = 20, PT = 14, PB = 26;
     const series = [
       { key: "base",  color: "#9aa39e" },
       { key: "rules", color: "#355e7a" },
@@ -372,19 +546,7 @@
 
       const calls = humanBatting ? data.batting_calls : data.bowling_calls;
       const call = calls.find(d => d.over === curOver);
-      let callHtml = `<div class="call-box" style="color:var(--muted)">No call recorded at Over ${curOver}.</div>`;
-      if (call) {
-        const lbl = !call.valid
-          ? "Invalid fallback"
-          : humanBatting
-            ? "Batting aggression call"
-            : `${call.action.field} field · ${call.action.plan} plan`;
-        const payload = call.valid ? JSON.stringify(call.action) : `${call.reply}\nError: ${call.error}`;
-        callHtml = `
-          <div class="call-label">${lbl}</div>
-          <div class="call-box ${call.valid ? "" : "invalid"}">${payload.replace(/</g, "&lt;")}</div>
-        `;
-      }
+      const callHtml = formatDecisionChips(call, humanBatting);
       const won = data.winner === match.team;
       const fc = data.field_counts;
       const pc = data.plan_counts;
@@ -414,9 +576,11 @@
       <p>${match.subtitle}</p>
     `;
     renderKeyMoments(match);
+    renderOverGrid(match);
     renderHawkSplit(match);
     renderWorm(match);
     renderReplayCards(match);
+    updatePlayerUI();
   }
 
   fetch("/space/data/replays.json")
@@ -425,14 +589,16 @@
       REPLAYS = data;
       document.getElementById("replayPicker").innerHTML = REPLAYS.map((m, i) => `
         <button class="replay-tab ${i === 0 ? "active" : ""}" data-midx="${i}">
-          <div class="replay-kicker">${m.badge}</div>
+          <div class="replay-tab-top">
+            <span class="replay-kicker">${m.badge}</span>
+            <span class="flip-tag">Base Lost &rarr; Trained Won</span>
+          </div>
           <h4>${m.team} vs ${m.opp}</h4>
-          <p>Trained AI: ${m.captains.grpo.result}</p>
+          <p>${m.captains.grpo.result}</p>
         </button>
       `).join("");
       document.querySelectorAll(".replay-tab").forEach(btn => {
         btn.addEventListener("click", () => {
-          stopAutoPlay();
           curMatchIdx = Number(btn.dataset.midx);
           const firstKm = (KEY_MOMENTS[REPLAYS[curMatchIdx].id] || [{ inn: 0, over: 10 }])[0];
           curInnIdx = firstKm.inn;
@@ -440,13 +606,15 @@
           document.querySelectorAll(".replay-tab").forEach(x => x.classList.remove("active"));
           btn.classList.add("active");
           document.querySelectorAll("#innPills .seg-btn").forEach((x, idx) => x.classList.toggle("active", idx === curInnIdx));
-          renderReplay();
+          startAutoPlay();
         });
       });
       const initKm = (KEY_MOMENTS[REPLAYS[0].id] || [{ inn: 0, over: 10 }])[0];
       curInnIdx = initKm.inn;
       curOver = initKm.over;
       renderReplay();
+      const replaysTab = document.getElementById("tab-replays");
+      if (replaysTab && replaysTab.classList.contains("active")) startAutoPlay();
     });
 
   document.querySelectorAll("#innPills .seg-btn").forEach(p => {
@@ -465,6 +633,56 @@
     renderReplay();
   });
 
+  const prevOverBtn = document.getElementById("prevOverBtn");
+  const nextOverBtn = document.getElementById("nextOverBtn");
+  if (prevOverBtn) {
+    prevOverBtn.addEventListener("click", () => {
+      stopAutoPlay();
+      curOver = curOver > 1 ? curOver - 1 : 20;
+      renderReplay();
+    });
+  }
+  if (nextOverBtn) {
+    nextOverBtn.addEventListener("click", () => {
+      stopAutoPlay();
+      curOver = curOver < 20 ? curOver + 1 : 1;
+      renderReplay();
+    });
+  }
+
+  document.addEventListener("keydown", e => {
+    const replaysTab = document.getElementById("tab-replays");
+    if (!replaysTab || !replaysTab.classList.contains("active")) return;
+    if (e.target && ["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName)) return;
+    if (e.key === "ArrowLeft") {
+      e.preventDefault();
+      stopAutoPlay();
+      curOver = Math.max(1, curOver - 1);
+      renderReplay();
+    } else if (e.key === "ArrowRight") {
+      e.preventDefault();
+      stopAutoPlay();
+      curOver = Math.min(20, curOver + 1);
+      renderReplay();
+    } else if (e.code === "Space") {
+      e.preventDefault();
+      if (playTimer) stopAutoPlay(); else startAutoPlay();
+    }
+  });
+
+  const wormSvg = document.getElementById("wormSvg");
+  if (wormSvg) {
+    wormSvg.addEventListener("click", e => {
+      const rect = wormSvg.getBoundingClientRect();
+      const relX = (e.clientX - rect.left) / rect.width;
+      const svgX = relX * 900;
+      const frac = Math.max(0, Math.min(1, (svgX - 44) / (900 - 44 - 20)));
+      stopAutoPlay();
+      curOver = Math.max(1, Math.min(20, Math.round(frac * 20)));
+      renderReplay();
+    });
+  }
+
   const replayBallsBtn = document.getElementById("replayBallsBtn");
   if (replayBallsBtn) {
     replayBallsBtn.addEventListener("click", () => {
@@ -474,13 +692,6 @@
 
   document.getElementById("autoPlayBtn").addEventListener("click", () => {
     if (playTimer) { stopAutoPlay(); return; }
-    if (curOver >= 20) curOver = 1;
-    document.getElementById("autoPlayBtn").textContent = "Pause";
-    renderReplay();
-    playTimer = setInterval(() => {
-      curOver += 1;
-      if (curOver > 20) { stopAutoPlay(); return; }
-      renderReplay();
-    }, 650);
+    startAutoPlay();
   });
 })();

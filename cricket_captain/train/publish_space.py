@@ -35,7 +35,7 @@ WASM_PKG_FILES = (
 EXCLUDE_DIRS = {"__pycache__", "runs", "data", "train", "tests", "docs", "results", ".pytest_cache"}
 
 STATIC_README = """---
-title: Captain's Call — Post-Training gpt-oss-20b with Halo
+title: CrickSim — Post-Training gpt-oss-20b with Halo
 emoji: 🏏
 colorFrom: green
 colorTo: gray
@@ -44,9 +44,9 @@ pinned: true
 license: apache-2.0
 ---
 
-# Captain's Call: Teaching `gpt-oss-20b` to Captain a T20 World Cup
+# CrickSim: Teaching `gpt-oss-20b` to Captain a T20 World Cup
 
-Interactive writeup, 300-tournament benchmark explorer, and same-luck India match replays for the **White Circle Halo Competition (`ft-gpt-oss`, Team lead: `@karthickpdy`)**.
+Live playable in-browser T20 cricket simulator (Pyodide WebAssembly), 300 held-out T20 World Cup benchmark explorer, and side-by-side 3D Hawk-Eye India match replays for the **White Circle Halo Competition (`ft-gpt-oss`, Team lead: `@karthickpdy`)**.
 
 - **Merged Model:** [`karthickpdy/cricket-captain-gptoss-20b-exit-grpo`](https://huggingface.co/karthickpdy/cricket-captain-gptoss-20b-exit-grpo)
 - **Dataset:** [`karthickpdy/cricket-captain-exit-grpo-data`](https://huggingface.co/datasets/karthickpdy/cricket-captain-exit-grpo-data)

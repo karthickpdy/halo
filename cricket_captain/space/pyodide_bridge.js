@@ -36,7 +36,7 @@
           Live In-Browser Engine &middot; WebAssembly
         </div>
         <div style="font-family:'Newsreader',Georgia,serif;font-size:22px;font-weight:500;line-height:1.25;margin-bottom:8px;">
-          Starting Captain's Call
+          Starting CrickSim
         </div>
         <div id="wasmLoaderMsg" style="font-size:13.5px;color:#57534E;margin-bottom:14px;">
           Loading Python WebAssembly runtime&hellip;
