@@ -6,75 +6,69 @@
 <title>Captain's Call — Play T20 Cricket Strategy</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Newsreader:opsz,wght@6..72,500;6..72,600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
 <header class="top">
   <div class="brand">
     <h1>Captain's Call</h1>
-    <p id="subtitle">Pick your team, win the toss, make every tactical call.</p>
+    <p id="subtitle">Pick your XI, call the toss, and manage every over.</p>
   </div>
-  <button id="newBtn" class="ghost small" hidden>&larr; New Game</button>
+  <button id="newBtn" class="ghost small" hidden>&larr; New game</button>
 </header>
 
 <main>
   <!-- 1. Home -->
   <section id="home" class="screen">
     <div class="rules-intro">
-      <div class="rules-head">
-        <span class="pill-tag">HOW IT WORKS · 30 SECONDS</span>
-        <h2>New to Cricket? Here Are the Rules Before You Play</h2>
-      </div>
+      <h2>How the game works</h2>
       <div class="rules-grid">
-        <div class="rule-card">
-          <div class="rule-num">01 · THE SPORT</div>
-          <b>20 Turns (Overs), 10 Outs</b>
-          <p>Each team gets 20 overs (120 balls) to score as many runs as possible before losing 10 batters (<em>wickets</em>). Swinging harder scores faster, but raises the chance of getting out.</p>
+        <div class="rule-col">
+          <b>20 overs, 10 wickets</b>
+          <p>Each side gets 20 overs (120 balls) to score as many runs as possible before losing 10 batters. Swinging harder scores faster, at a higher risk of getting out.</p>
         </div>
-        <div class="rule-card">
-          <div class="rule-num">02 · YOUR CALLS</div>
-          <b>Simple Risk vs. Reward</b>
-          <p><strong>Batting:</strong> set each batter from safe (<em>Block / Rotate</em>) to aggressive (<em>Attack / Hit out</em>). <strong>Bowling:</strong> pick who bowls next, their target (<em>Stumps / Wide / Short</em>), and field (<em>Attacking</em> vs new batters, <em>Defensive</em> vs set hitters).</p>
+        <div class="rule-col">
+          <b>Your live calls</b>
+          <p><strong>Batting:</strong> set each batter from safe (<em>Block, Rotate</em>) to aggressive (<em>Attack, Hit out</em>). <strong>Bowling:</strong> choose who bowls next, their plan (<em>Stumps, Wide, Short</em>), and field (<em>Attacking</em> vs new batters, <em>Defensive</em> vs set hitters).</p>
         </div>
-        <div class="rule-card">
-          <div class="rule-num">03 · EASY CONTROLS</div>
-          <b>Play One Over at a Time</b>
-          <p>All decision buttons sit right at the top of the screen. Pick your call, then tap <strong>Play 1 Over</strong> or <strong>Next Decision</strong> &mdash; leave anything on <em>Auto</em> if you want the assistant to handle it.</p>
+        <div class="rule-col">
+          <b>Easy controls</b>
+          <p>All action buttons sit right at the top. Make your call, then click <strong>Play 1 over</strong> or <strong>Next decision</strong> &mdash; leave anything on <em>Auto</em> to let the assistant handle it.</p>
         </div>
       </div>
     </div>
 
     <div class="modes">
       <article class="mode featured">
-        <span class="pill-tag">QUICK START · ~2 MIN</span>
+        <div class="mode-kicker">Quick match &middot; ~2 min</div>
         <div id="scenarioCard"></div>
         <p class="hint">Jump straight into one decisive 20-over championship match against South Africa.</p>
         <fieldset>
-          <legend>Pitch Conditions</legend>
+          <legend>Pitch conditions</legend>
           <div class="segmented">
-            <label><input type="radio" name="cond" value="real" checked><span>Real Final Pitch</span></label>
-            <label><input type="radio" name="cond" value="random"><span>Random Pitch</span></label>
+            <label><input type="radio" name="cond" value="real" checked><span>Real Final pitch</span></label>
+            <label><input type="radio" name="cond" value="random"><span>Random pitch</span></label>
           </div>
         </fieldset>
-        <button id="toSheet" class="primary">Play Quick Final &rarr;</button>
+        <button id="toSheet" class="primary">Play Quick Final</button>
       </article>
 
       <article class="mode">
-        <span class="pill-tag muted">FULL TOURNAMENT · 4&ndash;5 MATCHES</span>
+        <div class="mode-kicker">Full tournament &middot; 4&ndash;5 matches</div>
         <h2>8-Team T20 World Cup</h2>
-        <p>Captain India through a full 8-team knockout tournament: 3 group matches, the Semi-Final, and the Final.</p>
+        <p>Captain India through a full 8-team knockout tournament: three group matches, the Semi-Final, and the Final.</p>
         <p class="hint">Group 1: India, Australia, Afghanistan, Bangladesh. Group 2: South Africa, England, West Indies, USA.</p>
-        <button id="startCup" class="ghost">Start Full World Cup &rarr;</button>
+        <button id="startCup" class="ghost">Start Full World Cup</button>
       </article>
     </div>
 
     <details class="adv">
-      <summary>Advanced: Replay Seed &amp; Data Credits</summary>
+      <summary>Advanced: Replay seed &amp; data attribution</summary>
       <div class="adv-body">
         <label>Seed <input id="seed" inputmode="numeric" placeholder="random"></label>
-        <p class="hint">Using the same seed reproduces identical tosses, player form, and ball outcomes.</p>
-        <p class="fineprint">Player ratings come from public Cricsheet ball-by-ball data (ODC-By), strictly using matches played before the Super 8. Batting hands, bowling styles, and tactical counterplay are modeled in the simulator.</p>
+        <p class="hint">The same seed reproduces identical tosses, player form, and ball outcomes.</p>
+        <p class="fineprint">Player ratings come from public Cricsheet ball-by-ball data (ODC-By), strictly using matches played before the Super 8.</p>
       </div>
     </details>
   </section>
@@ -87,7 +81,7 @@
       <div id="cupBracket" class="cup-bracket"></div>
     </div>
     <details class="drawer">
-      <summary>All Tournament Fixtures &amp; Results</summary>
+      <summary>All tournament fixtures &amp; results</summary>
       <ol id="cupFixtures" class="cup-fixtures"></ol>
     </details>
   </section>
@@ -97,13 +91,13 @@
     <div class="sheet-top-bar sticky-top">
       <div>
         <h2>Your Starting XI</h2>
-        <p class="hint" style="margin:0;">Ready to play immediately &mdash; keep this lineup, tap <strong>Suggest an XI</strong>, or customize below.</p>
+        <p class="hint" style="margin:0;">Ready to play immediately &mdash; keep this XI, click <strong>Suggest an XI</strong>, or customize below.</p>
       </div>
       <div class="sheet-actions">
         <p id="sheetProblem" class="problem" role="status"></p>
         <button class="ghost small" id="useSuggested">Suggest an XI</button>
         <button class="ghost small" id="useReal">Real XI</button>
-        <button id="toToss" class="primary">Go to the Toss &rarr;</button>
+        <button id="toToss" class="primary">Go to the Toss</button>
       </div>
     </div>
     <div id="condBar" class="cond-bar"></div>
@@ -114,11 +108,11 @@
       </div>
       <aside>
         <h3>Bench</h3>
-        <p class="hint" id="benchHint">Tap a player in your XI, then tap a bench player to swap.</p>
+        <p class="hint" id="benchHint">Select a player in your XI, then click a bench player to swap.</p>
         <ul id="bench" class="bench"></ul>
         <details class="opp">
           <summary id="oppSummary">Opponent's squad</summary>
-          <p class="hint">They pick 11 of these 15. You see their final XI at the toss.</p>
+          <p class="hint">They pick 11 of these 15. Their final XI appears at the toss.</p>
           <ul id="oppList" class="opp-list"></ul>
         </details>
       </aside>
@@ -130,7 +124,7 @@
     <div class="toss-box">
       <div id="coin" class="coin" aria-hidden="true"><span>?</span></div>
       <h2 id="tossTitle">Call the Toss</h2>
-      <p id="tossText" class="hint">Win the coin flip to decide whether to bat first or chase.</p>
+      <p id="tossText" class="hint">Win the coin flip to choose whether to bat first or chase.</p>
       <div id="tossActions" class="toss-actions">
         <button class="primary" data-call="heads">Call Heads</button>
         <button class="primary" data-call="tails">Call Tails</button>
@@ -153,7 +147,7 @@
         <div class="pair" id="bPair"></div>
       </div>
       <div class="board-prob">
-        <div class="prob-label"><span>Your Win Chance</span><b id="pYou"></b></div>
+        <div class="prob-label"><span>Your win chance</span><b id="pYou"></b></div>
         <div class="prob-bar" id="probBar" role="img"><div id="probFill"></div></div>
         <div class="prob-caption" id="probCaption"></div>
       </div>
@@ -161,14 +155,14 @@
 
     <div class="playback" role="toolbar" aria-label="Playback">
       <button id="playBtn" class="primary play" aria-keyshortcuts="Space">Play</button>
-      <button id="overBtn" class="ghost">Play 1 Over</button>
-      <button id="callBtn" class="ghost">Next Decision</button>
+      <button id="overBtn" class="ghost">Play 1 over</button>
+      <button id="callBtn" class="ghost">Next decision</button>
       <div class="segmented speed" role="radiogroup" aria-label="Speed">
         <label><input type="radio" name="speed" value="1" checked><span>1&times;</span></label>
         <label><input type="radio" name="speed" value="2"><span>2&times;</span></label>
         <label><input type="radio" name="speed" value="4"><span>4&times;</span></label>
       </div>
-      <span class="keys">Space: play/pause &middot; Keys 1&ndash;5: batting aggression</span>
+      <span class="keys">Space: play/pause &middot; Keys 1&ndash;5: striker aggression</span>
     </div>
 
     <div class="grid">
@@ -179,15 +173,15 @@
 
       <section class="side">
         <div class="side-panel">
-          <h3>Live Commentary</h3>
+          <h3>Live commentary</h3>
           <ol id="feed"></ol>
         </div>
         <details class="drawer">
-          <summary>Match Graphs (Win Chance &amp; Runs/Over)</summary>
+          <summary>Match graphs (win chance &amp; runs per over)</summary>
           <div class="drawer-body">
-            <h4 class="mini-h">Win Chance by Over</h4>
+            <h4 class="mini-h">Win chance by over</h4>
             <svg id="wpChart" viewBox="0 0 400 140" role="img" aria-label="Your win chance by over"></svg>
-            <h4 class="mini-h">Runs per Over</h4>
+            <h4 class="mini-h">Runs per over</h4>
             <svg id="manChart" viewBox="0 0 400 120" role="img" aria-label="Runs per over"></svg>
           </div>
         </details>
@@ -195,7 +189,7 @@
 
       <section class="cards">
         <details class="drawer">
-          <summary>Full Scorecards &amp; Bowling Figures</summary>
+          <summary>Full scorecards &amp; bowling figures</summary>
           <div class="drawer-body">
             <div class="tabs" role="tablist" id="tabs"></div>
             <div id="cardBox"></div>

@@ -3,221 +3,217 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Captain's Call — Teaching gpt-oss-20b to Captain a T20 World Cup</title>
+  <title>Captain's Call — Post-Training gpt-oss-20b for T20 Cricket Strategy</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/space/style.css">
 </head>
 <body>
   <header class="topbar">
     <div class="topbar-inner">
       <div class="brand-lockup">
-        <div class="brand-badge">CC</div>
-        <div>
-          <div class="brand-title">CAPTAIN'S CALL</div>
-          <div class="brand-sub">White Circle Halo Competition · ft-gpt-oss · @karthickpdy</div>
-        </div>
+        <span class="brand-title">Captain's Call</span>
+        <span class="brand-sub">Halo Competition · ft-gpt-oss · @karthickpdy</span>
       </div>
       <nav class="tabs" role="tablist">
-        <button class="tab-btn active" data-tab="overview">Overview &amp; Results</button>
-        <button class="tab-btn" data-tab="replays">Watch Replays</button>
-        <button class="tab-btn" data-tab="writeup">Full Writeup</button>
-        <button class="tab-btn" data-tab="play">Play the Game</button>
+        <button class="tab-btn active" data-tab="overview">Overview</button>
+        <button class="tab-btn" data-tab="replays">Match Replays</button>
+        <button class="tab-btn" data-tab="writeup">Writeup</button>
+        <button class="tab-btn" data-tab="play">Play Live</button>
       </nav>
     </div>
   </header>
 
   <main class="wrap">
-    <!-- TAB 1: OVERVIEW & RESULTS -->
+    <!-- TAB 1: OVERVIEW -->
     <section id="tab-overview" class="tab-panel active">
       <div class="hero">
-        <div class="eyebrow"><span class="dot"></span> Open-Weight Post-Training · openai/gpt-oss-20b + White Circle Halo 1.3.0</div>
-        <h1>
-          Teaching an LLM to Captain a <span class="hl">T20 Cricket World Cup</span>:
-          <span class="gold">15.7% &rarr; 45.7%</span> Trophy Wins
-        </h1>
+        <h1>Teaching a 20B language model to captain a T20 World Cup</h1>
         <p class="hero-lead">
-          We built a full T20 World Cup cricket strategy simulator powered by real player statistics, then post-trained
-          <code>openai/gpt-oss-20b</code> to make every live captaincy call &mdash; from picking the lineup to setting field
-          placements every turn. Tested across <strong>300 brand-new simulated tournaments</strong> (including two national
-          teams the model had <em>never seen during training</em>), our trained captain wins nearly <strong>3&times; more
-          World Cups</strong> than the base model and <strong>2&times; more</strong> than our hand-coded strategy engine.
+          We built a T20 World Cup cricket simulator fitted to real historical ball-by-ball data, then post-trained
+          <code>openai/gpt-oss-20b</code> with White Circle Halo 1.3.0 to make every live captaincy decision &mdash;
+          picking the lineup, choosing bowlers and field placements, and adjusting batting risk every over. Across
+          <strong>300 brand-new test tournaments</strong> (including two national squads never seen in training), our
+          trained model nearly triples the base model's trophy rate and doubles our hand-written strategy engine.
         </p>
         <div class="hero-actions">
-          <button class="btn primary" data-jump="replays">Watch Head-to-Head Replays &rarr;</button>
-          <button class="btn gold" data-jump="play">Try Captaining a Match Live</button>
-          <button class="btn" data-jump="writeup">Read the Full Story</button>
+          <button class="btn primary" data-jump="replays">Inspect Match Replays</button>
+          <button class="btn" data-jump="play">Play a 2-Minute Match</button>
+          <button class="btn" data-jump="writeup">Read Full Writeup</button>
         </div>
-        <div class="kpi-grid">
-          <div class="kpi winner">
-            <div class="kpi-label">World Cups Won (300 Fresh Tests)</div>
-            <div class="kpi-val emerald">45.7%</div>
-            <div class="kpi-sub">137 of 300 tournaments &middot; <strong>2.9&times;</strong> Base (15.7%) &middot; <strong>2.0&times;</strong> Rules AI (22.7%)</div>
+
+        <div class="stat-ledger">
+          <div class="stat-col">
+            <div class="stat-num accent">45.7%</div>
+            <div class="stat-label">World Cups won (n = 300)</div>
+            <div class="stat-note">137/300 trophies &middot; 2.9&times; Base (15.7%) &middot; 2.0&times; Rules AI (22.7%)</div>
           </div>
-          <div class="kpi">
-            <div class="kpi-label">Unseen Australia (100 Tests)</div>
-            <div class="kpi-val gold">53.0%</div>
-            <div class="kpi-sub">Never seen in training &middot; vs 19% Base &amp; 19% Rules AI</div>
+          <div class="stat-col">
+            <div class="stat-num">53.0%</div>
+            <div class="stat-label">On unseen Australia (n = 100)</div>
+            <div class="stat-note">Never seen in training &middot; vs 19% Base and 19% Rules AI</div>
           </div>
-          <div class="kpi">
-            <div class="kpi-label">Overall Match Win Rate</div>
-            <div class="kpi-val">73.4%</div>
-            <div class="kpi-sub">976 of 1,330 matches won &middot; up from 58.7% Base</div>
+          <div class="stat-col">
+            <div class="stat-num">73.4%</div>
+            <div class="stat-label">Individual matches won</div>
+            <div class="stat-note">976 of 1,330 matches &middot; up from 58.7% Base</div>
           </div>
-          <div class="kpi">
-            <div class="kpi-label">Invalid / Hallucinated Calls</div>
-            <div class="kpi-val emerald">0.02%</div>
-            <div class="kpi-sub">Down from 7.82% Base (12.7% on unseen Australia)</div>
+          <div class="stat-col">
+            <div class="stat-num accent">0.02%</div>
+            <div class="stat-label">Invalid / hallucinated calls</div>
+            <div class="stat-note">Down from 7.82% Base (12.7% on unseen Australia)</div>
           </div>
         </div>
       </div>
 
-      <!-- CRICKET & TOURNAMENT 101 PRIMER (Zero Cricket Knowledge Assumed!) -->
-      <div class="card">
-        <div class="card-head">
+      <!-- CRICKET 101 PRIMER -->
+      <div class="section">
+        <div class="section-head">
           <div>
-            <h2>Never Watched Cricket? Here's the Game in 30 Seconds</h2>
-            <p class="card-sub">Think of T20 cricket as a 20-turn, high-stakes risk/reward strategy game &mdash; like baseball meets poker.</p>
+            <h2>How the game works (no cricket background needed)</h2>
+            <p class="section-sub">T20 cricket plays like a 20-turn risk/reward strategy game: score fast without burning through your batters.</p>
           </div>
         </div>
-        <div class="primer-grid">
-          <div class="primer-card">
-            <div class="primer-num">01 · THE SPORT</div>
-            <h3>20 Turns to Score, 10 Outs</h3>
-            <p>Each team bats for <strong>20 overs</strong> (120 pitches total) or until 10 batters get out (lose their <em>wicket</em>). Swinging hard scores faster but risks getting out; playing safe protects batters but risks scoring too slowly.</p>
+        <div class="primer-cols">
+          <div class="primer-col">
+            <h3>The match</h3>
+            <p>Two teams each get <strong>20 overs</strong> (120 balls) to score as many runs as possible before losing 10 batters (<em>wickets</em>). Swinging hard scores faster but raises the risk of getting out; playing conservatively protects wickets but risks falling behind the target.</p>
           </div>
-          <div class="primer-card">
-            <div class="primer-num">02 · THE TOURNAMENT</div>
-            <h3>8 National Teams, 1 Trophy</h3>
-            <p>We simulate the <strong>2024 T20 World Cup</strong> from the final 8 teams: two groups of 4 play round-robin matches, the top 2 in each group advance to the <strong>Semi-Finals</strong>, and the winners play the <strong>Final</strong>. Winning the trophy takes 4&ndash;5 wins in one run.</p>
+          <div class="primer-col">
+            <h3>The 8-team tournament</h3>
+            <p>We simulate the 2024 T20 World Cup from the final eight squads: two four-team groups play round-robin matches, the top two from each group reach the Semi-Finals, and the winners meet in the Final. Lifting the trophy takes 4&ndash;5 wins in a single run.</p>
           </div>
-          <div class="primer-card">
-            <div class="primer-num">03 · FAIR TESTING</div>
-            <h3>Same Luck + Unseen Teams</h3>
-            <p>Every player's batting/bowling skill is fitted from real historical match data (<strong>Cricsheet</strong>). When we test captains on <strong>300 brand-new tournaments</strong>, every captain gets the <em>exact same random coin flips and ball outcomes</em> &mdash; and we held out <strong>South Africa &amp; Australia</strong> completely from training.</p>
+          <div class="primer-col">
+            <h3>Fair, same-luck testing</h3>
+            <p>Player skills are calibrated from real Cricsheet ball-by-ball records. On all <strong>300 fresh test tournaments</strong>, every captain receives the exact same random coin flips and ball draws &mdash; and <strong>South Africa &amp; Australia</strong> were held out 100% from training.</p>
           </div>
         </div>
-        <div class="decisions-strip">
-          <div class="dec-item">
-            <strong>1. Pick 11 of 15</strong>
-            <span>Choose the starting lineup &amp; batting order to match the stadium pitch.</span>
+        <div class="decisions-list">
+          <div class="dec-col">
+            <strong>1. Starting XI</strong>
+            <span>Pick 11 players from a squad of 15 and set the batting order for the pitch.</span>
           </div>
-          <div class="dec-item">
-            <strong>2. Coin Toss</strong>
+          <div class="dec-col">
+            <strong>2. Coin toss</strong>
             <span>If you win the toss, decide whether to bat first or chase a target.</span>
           </div>
-          <div class="dec-item">
-            <strong>3. Bowling &amp; Field</strong>
-            <span>Every turn, pick who bowls, where they aim (stumps/wide/short/mix), and how aggressively fielders stand.</span>
+          <div class="dec-col">
+            <strong>3. Bowler &amp; field</strong>
+            <span>Each over, choose who bowls, their target (stumps, wide, short, mix), and field aggression.</span>
           </div>
-          <div class="dec-item">
-            <strong>4. Batting Risk</strong>
-            <span>Every turn, set each batter's aggression from safe (block/rotate) to all-out swinging (hit out).</span>
+          <div class="dec-col">
+            <strong>4. Batting risk</strong>
+            <span>Each over, set each batter from safe (block, rotate) to aggressive (attack, hit out).</span>
           </div>
-          <div class="dec-item">
-            <strong>5. Next Batter</strong>
-            <span>Whenever a batter gets out, pick who walks in next and how they start.</span>
+          <div class="dec-col">
+            <strong>5. Next batter</strong>
+            <span>After every out, pick who walks in next and how aggressively they start.</span>
           </div>
         </div>
       </div>
 
-      <!-- INTERACTIVE BENCHMARK EXPLORER -->
-      <div class="card">
-        <div class="card-head">
+      <!-- INTERACTIVE BENCHMARK -->
+      <div class="section">
+        <div class="section-head">
           <div>
-            <h2>Results Across 300 Fresh Test Tournaments</h2>
-            <p class="card-sub">Every captain played the exact same 300 unseen tournaments (seeds 6200&ndash;6299, temperature 0) against the hand-coded AI opponents. White whiskers show 95% confidence intervals.</p>
+            <h2>Results across 300 fresh test tournaments</h2>
+            <p class="section-sub">Identical match luck on fresh seeds 6200&ndash;6299 (temperature 0). Thin whiskers mark 95% confidence intervals.</p>
           </div>
-          <div class="pill-bar" id="splitPills">
-            <button class="pill active" data-split="pooled">All 300 Tournaments</button>
-            <button class="pill" data-split="unseen">Unseen Teams Only (SA + AUS)</button>
-            <button class="pill" data-split="IND">India (Seen in Training)</button>
-            <button class="pill" data-split="AUS">Australia (100% Unseen)</button>
-            <button class="pill" data-split="SA">South Africa (100% Unseen)</button>
+          <div class="seg-bar" id="splitPills">
+            <button class="seg-btn active" data-split="pooled">All 300</button>
+            <button class="seg-btn" data-split="unseen">Unseen (SA + AUS)</button>
+            <button class="seg-btn" data-split="IND">India (Seen)</button>
+            <button class="seg-btn" data-split="AUS">Australia (Unseen)</button>
+            <button class="seg-btn" data-split="SA">South Africa (Unseen)</button>
           </div>
         </div>
-        <div id="benchmarkBars"></div>
-        <div id="pairedStrip" class="paired-strip"></div>
+        <div class="figure">
+          <div id="benchmarkBars"></div>
+          <div id="pairedStrip" class="paired-strip"></div>
+        </div>
       </div>
 
-      <!-- WHY RL HELPED: TACTICAL RESTRAINT -->
-      <div class="card">
-        <div class="card-head">
+      <!-- TACTICAL RESTRAINT -->
+      <div class="section">
+        <div class="section-head">
           <div>
-            <h2>What the Model Actually Learned: Knowing When to Play Defense</h2>
-            <p class="card-sub">
-              The base LLM almost <em>never</em> sets a defensive field (under 1% of the time) and swings recklessly.
-              Our first stage (Expert Iteration) taught situational tactics, and our final RL stage &mdash; trained on
-              just <strong>114 clean, high-confidence teaching moments</strong> &mdash; taught <strong>restraint</strong>:
-              roughly doubling defensive field placements against settled hitters and cutting risky short-ball deliveries across all three teams.
+            <h2>What changed inside the model: learning defensive restraint</h2>
+            <p class="section-sub">
+              Before training, <code>gpt-oss-20b</code> set a defensive field under 1% of the time. Expert Iteration taught
+              situational play, and our final RL pass &mdash; trained on just <strong>114 high-confidence teaching
+              moments</strong> &mdash; taught consistent restraint across seen and unseen teams alike: doubling defensive
+              fields against settled hitters and trimming risky short-pitched overs.
             </p>
           </div>
         </div>
-        <div class="tactic-grid" id="tacticGrid"></div>
+        <div class="figure">
+          <div class="tactic-grid" id="tacticGrid"></div>
+        </div>
       </div>
 
-      <!-- FULL SUMMARY TABLE -->
-      <div class="card">
-        <div class="card-head">
+      <!-- COMPLETE TABLE -->
+      <div class="section">
+        <div class="section-head">
           <div>
-            <h2>Complete Test Breakdown (1,200 Tournament Runs, Zero Missing)</h2>
-            <p class="card-sub">Comparing Base LLM, Hand-Written Rules AI, Expert Iteration SFT (Round 2), and Final Model (ExIt + Clean-Signal GRPO).</p>
+            <h2>Complete test ledger (1,200 tournament runs, zero missing)</h2>
+            <p class="section-sub">Paired comparisons evaluate every captain on the exact same tournament seeds.</p>
           </div>
         </div>
-        <div class="tbl-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Test Group</th>
-                <th>Captain</th>
-                <th>Trophies Won [95% CI]</th>
-                <th>Matches Won</th>
-                <th>Invalid Calls</th>
-                <th>Gain vs Base</th>
-                <th>Gain vs Rules AI</th>
-              </tr>
-            </thead>
-            <tbody id="fullTableBody"></tbody>
-          </table>
+        <div class="figure">
+          <div class="tbl-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Test group</th>
+                  <th>Captain</th>
+                  <th>Trophies won [95% CI]</th>
+                  <th>Matches won</th>
+                  <th>Invalid calls</th>
+                  <th>Gain vs Base</th>
+                  <th>Gain vs Rules AI</th>
+                </tr>
+              </thead>
+              <tbody id="fullTableBody"></tbody>
+            </table>
+          </div>
         </div>
       </div>
     </section>
 
-    <!-- TAB 2: WATCH HEAD-TO-HEAD REPLAYS -->
+    <!-- TAB 2: MATCH REPLAYS -->
     <section id="tab-replays" class="tab-panel">
-      <div class="card">
-        <div class="card-head">
-          <div>
-            <h2>Same Match, Same Luck: Watch Three Captains Diverge</h2>
-            <p class="card-sub">
-              Because our test harness locks the random seed ball-for-ball, we can replay the exact same tournament match
-              under three different captains. Pick a match below and hit <strong>Auto-Play</strong> or drag the over slider
-              to see the exact live calls that flipped blowouts into last-over wins.
-            </p>
-          </div>
+      <div class="section-head">
+        <div>
+          <h2>Same match, same luck: India turning-point replays</h2>
+          <p class="section-sub">
+            Three India tournament matches where every captain faced the exact same random outcomes. Select a match and
+            step through the concrete cricket decisions that flipped losses into last-over wins.
+          </p>
         </div>
-        <div class="replay-picker" id="replayPicker"></div>
-        <div id="replayHeader" style="margin-bottom:12px;"></div>
+      </div>
 
-        <div class="key-moments-box" id="keyMomentsBox"></div>
+      <div class="replay-tabs" id="replayPicker"></div>
+      <div class="figure">
+        <div id="replayHeader" class="replay-intro"></div>
+        <div class="km-wrap" id="keyMomentsBox"></div>
 
         <div class="scrubber-bar">
-          <div class="pill-bar" id="innPills">
-            <button class="pill active" data-inn="0">1st Innings</button>
-            <button class="pill" data-inn="1">2nd Innings</button>
+          <div class="seg-bar" id="innPills">
+            <button class="seg-btn active" data-inn="0">1st Innings</button>
+            <button class="seg-btn" data-inn="1">2nd Innings</button>
           </div>
-          <div class="over-pill" id="overDisplay">Over 1</div>
-          <input type="range" id="overSlider" min="1" max="20" value="7">
-          <button class="btn primary" id="autoPlayBtn">&#9654; Auto-Play</button>
+          <div class="over-pill" id="overDisplay">Over 10</div>
+          <input type="range" id="overSlider" min="1" max="20" value="10">
+          <button class="btn primary" id="autoPlayBtn">Play over-by-over</button>
         </div>
 
         <div class="worm-wrap">
-          <svg id="wormSvg" class="worm-svg" viewBox="0 0 900 240" preserveAspectRatio="none"></svg>
-          <div style="display:flex;gap:18px;font-size:12px;color:var(--muted);margin-top:8px;flex-wrap:wrap;">
-            <span><strong style="color:#94a3b8;">&mdash;&mdash;</strong> Base gpt-oss-20b</span>
-            <span><strong style="color:#38bdf8;">&mdash;&mdash;</strong> Hand-Written Rules AI</span>
-            <span><strong style="color:#34d399;">&mdash;&mdash;</strong> Our Trained Captain (ExIt + GRPO)</span>
+          <svg id="wormSvg" class="worm-svg" viewBox="0 0 900 230" preserveAspectRatio="none"></svg>
+          <div class="worm-legend">
+            <span><i class="leg-dot" style="background:#9aa39e;"></i>Base gpt-oss-20b</span>
+            <span><i class="leg-dot" style="background:#355e7a;"></i>Hand-written Rules AI</span>
+            <span><i class="leg-dot" style="background:#1b4d3e;"></i>Trained Captain (ExIt + GRPO)</span>
             <span id="wormNote" style="margin-left:auto;"></span>
           </div>
         </div>
@@ -226,167 +222,166 @@
       </div>
     </section>
 
-    <!-- TAB 3: FULL READABLE WRITEUP -->
+    <!-- TAB 3: WRITEUP -->
     <section id="tab-writeup" class="tab-panel">
       <article class="article">
-        <div class="article-block">
-          <div class="eyebrow">White Circle Halo Competition Writeup · Track: ft-gpt-oss · Team Lead: @karthickpdy</div>
-          <h2>1. The Goal: Can an LLM Actually Manage a Live Sports Strategy Game?</h2>
-          <p>
-            Most language models can talk eloquently <em>about</em> sports strategy, yet fail badly when asked to actually
-            play a multi-turn game under strict rules. We built <strong>Captain's Call</strong> &mdash; a complete T20
-            cricket World Cup simulator calibrated from real historical ball-by-ball match records (<strong>Cricsheet</strong>)
-            &mdash; to test whether we could post-train an open-weight 20B model (<code>openai/gpt-oss-20b</code>) using
-            <strong>White Circle Halo</strong> to genuinely out-captain both its base version and a hand-coded tactical engine.
-          </p>
-          <p>
-            In our tournament, 8 national teams play the 2024 T20 World Cup from the final 8 (two 4-team groups, semi-finals,
-            and a final). One captain controls a single team across all ~45 live decisions per match (picking 11 players from
-            15, calling the coin toss, setting every bowler/target/field placement, controlling each batter's aggression, and
-            choosing the next batter after an out), replying in strict JSON. Every other team is controlled by our hand-written
-            strategy engine (<code>Rules AI</code>).
-          </p>
-          <div class="callout">
-            <strong>How the base model performs before training:</strong> On 300 brand-new test tournaments, base
-            <code>gpt-oss-20b</code> wins only <strong>15.7%</strong> of trophies (compared to <strong>22.7%</strong> for
-            the hand-coded Rules AI) and makes <strong>7.82% invalid calls</strong> &mdash; inventing player names that aren't
-            on the roster or mixing up field and bowling keywords. Worse, it plays recklessly: attacking on more than half of
-            batting turns and setting a defensive field less than 1% of the time.
-          </div>
-        </div>
+        <header class="article-header">
+          <h1>Post-training gpt-oss-20b to captain a T20 World Cup</h1>
+          <div class="article-byline">White Circle Halo Competition (<code>ft-gpt-oss</code>) &middot; Team lead: <code>@karthickpdy</code> &middot; December 2026</div>
+        </header>
 
-        <div class="article-block">
-          <h2>2. Why Our First Four Training Runs Failed (And What We Found)</h2>
+        <section>
+          <h2>1. The task</h2>
           <p>
-            Before we ever achieved a big win, our first four post-training experiments &mdash; standard SFT, two offline
-            GRPO runs, and 512 cups of self-play &mdash; all got stuck right around the hand-coded Rules AI (21&ndash;25%
-            trophy wins). Instead of blindly training longer, we audited the match transcripts and simulator code line by line.
-            We uncovered four concrete root causes:
+            Language models can discuss sports strategy fluently, yet struggle when asked to actually manage a live,
+            multi-turn game under strict rules. We built <strong>Captain's Call</strong> &mdash; a complete T20 World Cup
+            cricket simulator fitted to real historical ball-by-ball records from Cricsheet &mdash; to test whether
+            post-training an open-weight 20B model (<code>openai/gpt-oss-20b</code>) with White Circle Halo 1.3.0 can
+            reliably outperform both its base version and a hand-coded tactical engine.
+          </p>
+          <p>
+            In each tournament, eight national squads play the 2024 T20 World Cup from the final eight (two four-team
+            groups, semi-finals, and a final). The evaluated captain controls one team across roughly 45 live JSON
+            decisions per match &mdash; starting XI, coin toss, bowler/target/field placement every over, per-batter
+            aggression every over, and next batter after each wicket &mdash; while all opponents are run by our
+            hand-written strategy engine (<code>Rules AI</code>).
+          </p>
+          <div class="note-box">
+            <strong>Baseline before training:</strong> Across 300 brand-new test tournaments, base
+            <code>gpt-oss-20b</code> wins only <strong>15.7%</strong> of trophies (compared with <strong>22.7%</strong>
+            for the hand-coded Rules AI) and makes <strong>7.82% invalid calls</strong>, often inventing player names or
+            confusing field and bowling keywords. Tactically, it attacks on more than half of batting turns and sets a
+            defensive field less than 1% of the time.
+          </div>
+        </section>
+
+        <section>
+          <h2>2. Why our first four training runs failed</h2>
+          <p>
+            Our first four post-training attempts &mdash; standard SFT, two offline GRPO runs, and 512 tournaments of
+            self-play &mdash; all stalled around the hand-coded Rules AI (21&ndash;25% trophy wins). Auditing the
+            decision logs and simulator source uncovered four root causes:
           </p>
           <ol>
-            <li><strong>A hidden bug in our own simulator ("the Bumrah #5 loophole"):</strong> Our original batting model looked up a batter's baseline skill by their <em>live batting slot</em> instead of their real career role. Promoting tail-end bowler Jasprit Bumrah up to #5 accidentally turned him into an elite middle-order hitter! We fixed player ratings to use each player's true intrinsic role and added realistic pace-vs-spin and phase-specific bowling stats from Cricsheet.</li>
-            <li><strong>Flat tactics with no real strategy trade-off:</strong> In the original simulator, bowling fields and plans had been balanced to break even at a single constant (8 runs per wicket), which happened to be the exact rule used by our Rules AI. Almost no field change ever helped. We redesigned tactics around realistic situational counterplay (attacking fields hunt brand-new batters and tailenders, defensive fields protect boundaries against settled hitters outside the powerplay, and repeating the same bowling plan gets punished) &mdash; and verified that <em>every</em> naive fixed tactic loses to the Rules AI.</li>
-            <li><strong>Naive RL broke player names and trained on coin-flip noise:</strong> Our first offline GRPO attempt had no KL anchor, so penalizing losing JSON replies hammered shared tokens and corrupted player names (<code>"Suryak Kumar Yadav"</code>, jumping invalid replies from 0% to 9%). Adding a KL anchor fixed formatting, but because 77% of sampled moves were near-ties, the reward differences were smaller than Monte Carlo simulation noise.</li>
-            <li><strong>Naive self-play (512 cups) couldn't assign credit:</strong> When we simulated 8 random plays of each tournament and rewarded moves from winning runs, trajectories diverged immediately after over 1. Only <strong>1.4%</strong> of game states ever overlapped across runs, so the model just memorized lucky matches instead of better decisions.</li>
+            <li><strong>A hidden simulator bug ("the Bumrah #5 loophole"):</strong> Our original batting model looked up a player's baseline skill by their <em>live batting slot</em> rather than their career role. Promoting tail-end bowler Jasprit Bumrah to #5 accidentally gave him middle-order batter stats. We fixed ratings to use intrinsic career roles and added Cricsheet-fitted phase bowling and pace-vs-spin splits.</li>
+            <li><strong>Flat tactical mechanics:</strong> Original bowling plans and fields had been tuned to break even at 8 runs per wicket &mdash; the exact constant used by the Rules AI &mdash; leaving almost no tactical leverage. We rebuilt tactics around default-neutral situational counterplay (attacking fields hunt new batters and tailenders; defensive fields protect boundaries against settled hitters outside the powerplay; repeating plans gets punished) and verified that every naive fixed tactic loses to the Rules AI.</li>
+            <li><strong>Noisy RL rewards and unanchored updates:</strong> Our first offline GRPO run omitted a KL anchor, so penalizing losing JSON replies damaged shared tokens and corrupted player names (<code>"Suryak Kumar Yadav"</code>, raising invalid calls from 0% to 9%). Adding a KL anchor restored formatting, but because 77% of sampled calls were near-ties, reward differences sat inside Monte Carlo noise.</li>
+            <li><strong>Whole-match self-play failed credit assignment:</strong> Across 512 self-play cups, match trajectories diverged immediately after over 1, leaving only <strong>1.4%</strong> of game states ever compared across more than one reply.</li>
           </ol>
-        </div>
+        </section>
 
-        <div class="article-block">
-          <h2>3. What Worked: Two Simple Ideas That Tripled Trophy Wins</h2>
+        <section>
+          <h2>3. What worked: search distillation followed by clean-signal RL</h2>
           <p>
-            Once the simulator had genuine, loophole-free cricket tactics, we split the 8 World Cup squads cleanly:
-            we trained ONLY on <strong>6 teams</strong> (India, England, West Indies, Bangladesh, Afghanistan, USA) and kept
-            <strong>South Africa</strong> and <strong>Australia</strong> 100% locked out so we could prove the model learned
-            real cricket strategy rather than memorizing one roster.
+            With a loophole-free simulator in place, we trained strictly on <strong>six squads</strong> (India, England,
+            West Indies, Bangladesh, Afghanistan, USA) and locked out <strong>South Africa</strong> and
+            <strong>Australia</strong> completely so we could test true tactical transfer on unseen rosters.
           </p>
 
-          <h3>Idea 1: Search &amp; Distill (AlphaZero-Style Expert Iteration)</h3>
+          <h3>Stage 1 &mdash; Cross-fitted Expert Iteration (Rounds 1 &amp; 2)</h3>
           <p>
-            Reinforcement learning has to stumble onto good moves by trial and error. Because our cricket simulator runs
-            hundreds of full matches per second on CPU, we can <em>compute</em> the best move directly!
+            Because our simulator runs hundreds of full matches per second on CPU, we do not need RL to discover strategy
+            by trial and error. Across 480 multi-team training cups, a fast logistic win-probability estimator nominated
+            the single best alternative move at each decision point; we then ran <strong>200 independent full-match
+            simulations</strong> to confirm whether it genuinely beat the baseline (eliminating selection bias and
+            dropping ties). Fine-tuning <code>gpt-oss-20b</code> on 3,809 clean rows (11 min on one Modal B200) lifted
+            India from 25% to 43.5% trophies and unseen South Africa from 7.5% to 27.0%. A second on-policy round (120
+            Round-1 cups relabeled against Round 1's own calls with 250 confirmation rollouts, 8 min on B200) pushed
+            India to 45.5% and cut unseen South Africa invalid calls from 1.3% to 0.1%.
+          </p>
+
+          <h3>Stage 2 &mdash; Confirmed-Tier Offline GRPO (114 zero-noise groups)</h3>
+          <p>
+            To test whether RL could still improve an already strong SFT captain, we sampled 8 candidate calls across
+            2,908 live moments and ran a strict two-stage paired confirmation test (200 screening playouts, then 300
+            fresh confirmation playouts requiring 95% confidence). 96% of moments were statistical ties &mdash; leaving
+            just <strong>114 zero-noise groups</strong> (44 confirmed tactical errors and 70 rare formatting/name
+            catches).
+          </p>
+          <p>
+            Twelve minutes of KL-anchored Offline GRPO (Halo 1.3.0, <code>kl_beta=0.05</code>, attention-only LoRA on
+            one Modal B200, final KL drift 0.009) on those 114 clean groups lifted pooled test trophies from
+            <strong>39.3% to 45.7%</strong> &mdash; and lifted completely unseen Australia from <strong>40% to
+            53%</strong>. Across all three test teams, the model learned consistent defensive restraint, roughly
+            doubling defensive field usage against settled hitters and trimming risky short deliveries.
+          </p>
+        </section>
+
+        <section>
+          <h2>4. Final results &amp; honest limits</h2>
+          <p>
+            We selected our final checkpoint strictly from training/eval loss before running any test tournament, merged
+            the 96 LoRA attention tensors exact shard-by-shard in <code>bfloat16</code> (preserving live attention
+            sinks), and evaluated <strong>300 fresh test tournaments</strong> (100 India, 100 unseen South Africa, 100
+            unseen Australia) on identical ball-by-ball draws:
           </p>
           <ul>
-            <li><strong>Round 1:</strong> Across 480 simulated training tournaments (6 teams), a fast fitted win-probability estimator nominated the single most promising alternative move at each decision point. Then we ran <strong>200 brand-new, independent full-match simulations</strong> to verify whether that move genuinely beat the baseline (eliminating selection bias and dropping ambiguous ties). Fine-tuning <code>gpt-oss-20b</code> on 3,809 clean examples (11 min on one Modal B200) immediately jumped India from 25% &rarr; 43.5% trophies and unseen South Africa from 7.5% &rarr; 27.0%.</li>
-            <li><strong>Round 2 (On-Policy):</strong> We let the Round-1 model play 120 tournaments of its own, then ran the same fresh 250-rollout verification against <em>Round 1's own calls</em> to fix its remaining blind spots (4,183 examples, 8 min on B200). On unseen South Africa, this wiped out nearly all player-name hallucinations (dropping invalid calls from 1.3% to 0.1%) and lifted India to 45.5%.</li>
-          </ul>
-
-          <h3>Idea 2: Clean-Signal Reinforcement Learning (Confirmed-Tier Offline GRPO)</h3>
-          <p>
-            Next we asked an honest research question: <em>after Expert Iteration, can RL still improve the model?</em>
-            We sampled 8 candidate calls from our Round-2 model across 2,908 live match moments. Instead of training on noisy
-            raw scores, we ran a strict two-stage confirmation test (200 screening playouts, then 300 fresh confirmation
-            playouts requiring 95% statistical confidence).
-          </p>
-          <div class="callout">
-            <strong>The key surprise:</strong> 96% of moments were statistical ties (confirming Round 2 was already very sharp).
-            Throwing away all that noise left <strong>just 114 rock-solid teaching groups</strong> &mdash; 44 confirmed tactical
-            mistakes and 70 rare formatting/name errors. Training KL-anchored Offline GRPO (Halo 1.3.0, 12 minutes on one
-            Modal B200, tiny KL drift of 0.009) on those 114 clean groups lifted our test tournament wins from
-            <strong>39.3% &rarr; 45.7%</strong> overall &mdash; and from <strong>40% &rarr; 53%</strong> on completely unseen Australia!
-          </div>
-          <p>
-            Looking inside the match logs showed <em>why</em>: those 114 clean groups taught the model <strong>tactical
-            restraint</strong>. Across all three test teams (India, unseen South Africa, and unseen Australia), it roughly
-            doubled defensive field placements against settled batters and cut back risky short-pitched overs, while cutting
-            invalid replies in half again (<code>0.05% &rarr; 0.02%</code>).
-          </p>
-        </div>
-
-        <div class="article-block">
-          <h2>4. Final Results on 300 Brand-New Test Tournaments</h2>
-          <p>
-            To prevent any overfitting or cherry-picking, we picked our final checkpoint strictly from training/eval loss
-            <em>before</em> running a single test tournament. Then we ran <strong>300 completely fresh test tournaments</strong>
-            (100 as India, 100 as unseen South Africa, 100 as unseen Australia) with identical ball-by-ball random draws across
-            every captain:
-          </p>
-          <ul>
-            <li><strong>All 300 Tournaments Combined:</strong> Base <code>15.7%</code> &rarr; Rules AI <code>22.7%</code> &rarr; Expert Iteration R2 <code>39.3%</code> &rarr; <strong>ExIt R2 + Clean-Signal GRPO <code>45.7%</code></strong> (paired gain <code>+30.0% [+23.7%, +36.3%]</code> vs Base; <code>+23.0% [+16.3%, +29.3%]</code> vs Rules AI).</li>
-            <li><strong>Unseen Teams Only (South Africa + Australia, 200 Tournaments):</strong> Base <code>12.0%</code> &rarr; Rules AI <code>18.5%</code> &rarr; <strong>Ours <code>39.5%</code></strong> (<strong>3.3&times; Base</strong> and <strong>2.1&times; Rules AI</strong> on rosters the model never saw in training).</li>
-            <li><strong>Completely Unseen Australia (100 Tournaments):</strong> Base <code>19.0%</code> (12.7% invalid!) &rarr; Rules AI <code>19.0%</code> &rarr; ExIt R2 <code>40.0%</code> &rarr; <strong>Ours <code>53.0%</code></strong> (<code>0.01%</code> invalid; statistically significant <code>+13.0% [+1.0%, +25.0%]</code> lift from GRPO over SFT).</li>
+            <li><strong>All 300 tournaments:</strong> Base <code>15.7%</code> &rarr; Rules AI <code>22.7%</code> &rarr; ExIt R2 <code>39.3%</code> &rarr; <strong>Final <code>45.7%</code></strong> (paired <code>+30.0% [+23.7%, +36.3%]</code> vs Base; <code>+23.0% [+16.3%, +29.3%]</code> vs Rules AI).</li>
+            <li><strong>Unseen teams only (South Africa + Australia, 200 tournaments):</strong> Base <code>12.0%</code> &rarr; Rules AI <code>18.5%</code> &rarr; <strong>Final <code>39.5%</code></strong> (3.3&times; Base, 2.1&times; Rules AI).</li>
+            <li><strong>Completely unseen Australia (100 tournaments):</strong> Base <code>19.0%</code> (12.7% invalid) &rarr; Rules AI <code>19.0%</code> &rarr; ExIt R2 <code>40.0%</code> &rarr; <strong>Final <code>53.0%</code></strong> (<code>0.01%</code> invalid; paired <code>+13.0% [+1.0%, +25.0%]</code> over SFT).</li>
           </ul>
           <p>
-            <strong>Honest limitations:</strong> All numbers are measured inside our Cricsheet-calibrated simulator against the
-            hand-written Rules AI, not against human international captains or adversarial self-play opponents. On unseen South
-            Africa (100 tests), GRPO raised match win rate (<code>59.7% &rarr; 60.8%</code>) and halved invalid calls
-            (<code>0.14% &rarr; 0.06%</code>), while tournament trophy wins moved from 28% to 26% (well inside 100-cup variance).
+            <strong>Limitations:</strong> All evaluations run inside our Cricsheet-calibrated simulator against the
+            hand-coded Rules AI rather than human captains or adversarial self-play opponents. On unseen South Africa
+            (100 tests), GRPO raised match win rate (<code>59.7% &rarr; 60.8%</code>) and halved invalid calls
+            (<code>0.14% &rarr; 0.06%</code>), while tournament wins moved from 28% to 26% (inside 100-cup variance).
             Full online multi-turn RL remains future work.
           </p>
-        </div>
+        </section>
 
-        <div class="article-block">
-          <h2>5. Platforms Used, Costs, Credits &amp; Reproducibility</h2>
-          <div class="tbl-wrap" style="margin-bottom:16px;">
+        <section>
+          <h2>5. Platforms used, credits &amp; reproducibility</h2>
+          <div class="tbl-wrap" style="margin-bottom:18px;">
             <table>
-              <thead><tr><th>Platform</th><th>What Ran There</th><th>Estimated Spend</th></tr></thead>
+              <thead><tr><th>Platform</th><th>Usage</th><th>Est. spend</th></tr></thead>
               <tbody>
-                <tr><td><strong>Modal</strong> (B200, H100, 32-CPU)</td><td>All Halo 1.3.0 SFT &amp; Offline GRPO training (1&times; B200), H100 vLLM evaluation &amp; sampling, 32-CPU parallel match rollouts, and exact shard-by-shard bf16 LoRA merge + HF upload.</td><td>~$23.50 (final ExIt + GRPO + 300-cup test); ~$55 earlier explorations</td></tr>
+                <tr><td><strong>Modal</strong> (B200, H100, 32-CPU)</td><td>Halo 1.3.0 SFT &amp; Offline GRPO training (1&times; B200), H100 vLLM evaluation &amp; sampling, 32-CPU cross-fitted rollouts, and CPU bf16 LoRA merge + HF upload.</td><td>~$23.50 (final pipeline + 300-cup eval); ~$55 earlier exploration</td></tr>
                 <tr><td><strong>OpenRouter</strong></td><td>Initial 6-model zero-shot baseline sweep (<code>gpt-oss-20b</code>, <code>120b</code>, <code>Gemma 4</code>, <code>Qwen3.5-9B</code>, <code>Inkling-2-Small</code>, <code>GPT-5.6 Luna</code>).</td><td>~$0.62</td></tr>
-                <tr><td><strong>Hugging Face Hub &amp; Spaces</strong></td><td>Merged standalone model checkpoint, full training/preference datasets, and this interactive Space.</td><td>$0 (free tier)</td></tr>
-                <tr><td><strong>Local MacBook (CPU)</strong></td><td>Simulator physics redesign, Gate 1&ndash;3 loophole verification, Rules AI baselines, and unit tests.</td><td>$0</td></tr>
+                <tr><td><strong>Hugging Face Hub &amp; Spaces</strong></td><td>Merged standalone checkpoint, training/preference datasets, and this interactive Space.</td><td>$0</td></tr>
+                <tr><td><strong>Local MacBook (CPU)</strong></td><td>Simulator physics upgrades, Gate 1&ndash;3 loophole verification, Rules AI baselines, and unit tests.</td><td>$0</td></tr>
               </tbody>
             </table>
           </div>
           <p>
-            <strong>Team &amp; Credits:</strong> Team lead <code>@karthickpdy</code> (assisted by Antigravity &amp; Claude Code).
-            Base model <code>openai/gpt-oss-20b</code> (Apache-2.0); trained with <strong>White Circle Halo 1.3.0</strong>.
-            Player ratings fitted from public <a href="https://cricsheet.org" target="_blank">Cricsheet</a> ball-by-ball data
-            under the <strong>Open Data Commons Attribution License (ODC-By)</strong> (strictly pre-Super-8 cutoff).
-            Public artifacts: Model <code>karthickpdy/cricket-captain-gptoss-20b-exit-grpo</code> &middot; Dataset
+            <strong>Credits &amp; artifacts:</strong> Team lead <code>@karthickpdy</code> (assisted by Antigravity &amp;
+            Claude Code). Base model <code>openai/gpt-oss-20b</code> (Apache-2.0); trained with White Circle Halo 1.3.0.
+            Ball-by-ball player ratings calibrated from public <a href="https://cricsheet.org" target="_blank">Cricsheet</a>
+            data under the Open Data Commons Attribution License (ODC-By, pre-Super-8 cutoff).
+            Model: <code>karthickpdy/cricket-captain-gptoss-20b-exit-grpo</code> &middot; Dataset:
             <code>karthickpdy/cricket-captain-exit-grpo-data</code>.
           </p>
 
           <details class="tech-box">
-            <summary>Exact Reproducibility Commands &amp; Hyperparameters (for Judges)</summary>
-            <pre class="code"># 1. Run unit tests (37 tests covering physics, Expert Iteration, and confirmed preferences — Python stdlib only)
+            <summary>Exact reproducibility commands</summary>
+            <pre class="code"># 1. Unit tests (Python stdlib only)
 python3 -m unittest cricket_captain.tests.test_exit_data cricket_captain.tests.test_rl_preferences cricket_captain.tests.test_game cricket_captain.tests.test_llm_captain
 
-# 2. Expert Iteration Round 1 &amp; Round 2 (Halo 1.3.0 SFT LoRA r=64 on attention + experts + router, Modal B200)
+# 2. Expert Iteration Round 1 &amp; Round 2 (Halo 1.3.0 SFT LoRA r=64, Modal B200)
 modal run --detach cricket_captain/train/modal_exit.py --cups 480 --seed0 2000 --out-dir exit/round1 --spawn
 modal run --detach cricket_captain/train/modal_sft.py --volume-data-dir exit/round1 --run-name cricket-captain-exit-r1 --epochs 3 --learning-rate 1e-4 --spawn
 modal run --detach cricket_captain/train/modal_exit.py --from-traces cups/exit-r1-onpolicy --retain-from exit/round1 --out-dir exit/round2 --confirm 250 --spawn
 modal run --detach cricket_captain/train/modal_sft.py --volume-data-dir exit/round2 --base-model /mnt/halo/checkpoints/cricket-captain-exit-r1/checkpoint-321 --run-name cricket-captain-exit-r2 --epochs 1.5 --learning-rate 3e-5 --spawn
 
-# 3. Confirmed-Tier Offline GRPO (Halo 1.3.0 DAPO + quantile norm, kl_beta=0.05, lr=5e-6, attention LoRA r=64, 432 steps, 12 min B200)
+# 3. Confirmed-Tier Offline GRPO (Halo 1.3.0 DAPO + quantile norm, kl_beta=0.05, lr=5e-6, 432 steps, Modal B200)
 modal run --detach cricket_captain/train/modal_exit_rl.py --cups 120 --seed0 3200 --rate 0.16 --k 8 --temperature 0.9 --n1 200 --n2 300 --margin 0.5 --spawn
 modal run --detach cricket_captain/train/modal_rl_train.py --config offline-grpo-gptoss-20b-lora-kl.yaml --run-name cricket-captain-exit-r2-grpo --groups rl/exit-r2-confirmed/groups.jsonl --base-model /mnt/halo/checkpoints/cricket-captain-exit-r2/checkpoint-177 --learning-rate 5e-6 --kl-beta 0.05 --epochs 2.0 --grad-accum 4 --warmup-steps 5 --save-steps 27 --spawn
 
-# 4. Evaluate Base vs Final Merged Checkpoint on the 300 fresh test tournaments (seeds 6200-6299, IND/SA/AUS)
+# 4. Evaluate Base vs Final Merged Model on 300 fresh test tournaments (seeds 6200-6299, IND/SA/AUS)
 python3 -m cricket_captain.eval_sealed --model karthickpdy/cricket-captain-gptoss-20b-exit-grpo --base-url http://localhost:8000/v1 --seed 6200 --cups 100 --humans IND,SA,AUS</pre>
           </details>
-        </div>
+        </section>
       </article>
     </section>
 
-    <!-- TAB 4: PLAY CAPTAIN'S CALL LIVE -->
+    <!-- TAB 4: PLAY LIVE -->
     <section id="tab-play" class="tab-panel">
       <div class="play-shell">
         <div class="play-banner">
           <div>
-            <strong style="font-family:var(--display);font-size:20px;letter-spacing:0.02em;">PLAY CAPTAIN'S CALL LIVE</strong>
-            <span style="color:var(--muted);font-size:13px;margin-left:10px;">Try making the exact same captaincy calls our trained LLM makes.</span>
+            <strong>Play Captain's Call</strong>
+            <span style="color:var(--muted);font-size:13.5px;margin-left:10px;">Make the same live captaincy calls our trained model plays.</span>
           </div>
-          <a class="btn" href="/play" target="_blank">Open Fullscreen &nearr;</a>
+          <a class="btn" href="/play" target="_blank">Open in new tab &nearr;</a>
         </div>
         <iframe id="playFrame" class="play-frame" title="Captain's Call Live T20 Game" data-src="/play"></iframe>
       </div>
@@ -394,8 +389,8 @@ python3 -m cricket_captain.eval_sealed --model karthickpdy/cricket-captain-gptos
   </main>
 
   <footer>
-    <span>Captain's Call · White Circle Halo Competition (<code>ft-gpt-oss</code>) · Team lead: <code>@karthickpdy</code></span>
-    <span>Ball-by-ball data from Cricsheet (cricsheet.org), ODC-By · Trained with White Circle Halo 1.3.0</span>
+    <span>Captain's Call &middot; White Circle Halo Competition (<code>ft-gpt-oss</code>) &middot; Team lead: <code>@karthickpdy</code></span>
+    <span>Ball-by-ball data from Cricsheet (cricsheet.org), ODC-By &middot; Built with White Circle Halo 1.3.0</span>
   </footer>
 
   <script src="/space/app.js"></script>
