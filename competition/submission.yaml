@@ -57,14 +57,14 @@ finetune:
     - "local/modal CPU: Cricsheet-calibrated T20 simulator cross-fitted rollouts"
   eval_command: "python3 -m cricket_captain.eval_sealed --model karthickpdy/cricket-captain-gptoss-20b-exit-grpo --base-url http://localhost:8000/v1 --seed 6200 --cups 100 --humans IND,SA,AUS"
   eval_data: "https://huggingface.co/datasets/karthickpdy/cricket-captain-exit-grpo-data"
-  post: ""
+  post: "https://x.com/karthickpdy/status/2131788674861814151"
 
 partner:
   used: "Modal (B200 Halo 1.3.0 SFT & Offline GRPO training, H100 vLLM evaluation & K=8 sampling, 32-CPU parallel cross-fitted rollouts, CPU LoRA merge & HF upload); OpenRouter (initial 6-model zero-shot baseline sweep)"
   url: "https://huggingface.co/spaces/karthickpdy/cricket-captain-halo"
-  video: ""
+  video: "https://x.com/karthickpdy/status/2131788674861814151"
 
-final_review: false
+final_review: true
 trajectories: []
 builds_on:
   - "https://cricsheet.org (ball-by-ball T20I & IPL data, ODC-By license)"
