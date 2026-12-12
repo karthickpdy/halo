@@ -5,7 +5,7 @@
         { key: "base",  name: "Base gpt-oss-20b", sub: "before training · T=0", cups: 47,  n: 300, pct: 15.7, lo: 12, hi: 20, inv: "7.82%" },
         { key: "rules", name: "Hand-Written Rules AI", sub: "tactical baseline engine", cups: 68,  n: 300, pct: 22.7, lo: 18, hi: 28, inv: "0.00%" },
         { key: "r2",    name: "Expert Iteration (R2)", sub: "search & distill SFT", cups: 118, n: 300, pct: 39.3, lo: 34, hi: 45, inv: "0.05%" },
-        { key: "grpo",  name: "ExIt R2 + Clean GRPO", sub: "114 confirmed RL groups", cups: 137, n: 300, pct: 45.7, lo: 40, hi: 51, inv: "0.02%" },
+        { key: "grpo",  name: "Expert Iteration + GRPO", sub: "114 confirmed RL groups", cups: 137, n: 300, pct: 45.7, lo: 40, hi: 51, inv: "0.02%" },
       ],
       paired: [
         { label: "Final vs Base", val: "+30.0% [+23.7%, +36.3%]", sub: "2.9× trophies · +0.91 matches/cup" },
@@ -18,7 +18,7 @@
         { key: "base",  name: "Base gpt-oss-20b", sub: "before training · T=0", cups: 24, n: 200, pct: 12.0, lo: 8, hi: 17, inv: "10.01%" },
         { key: "rules", name: "Hand-Written Rules AI", sub: "tactical baseline engine", cups: 37, n: 200, pct: 18.5, lo: 14, hi: 24, inv: "0.00%" },
         { key: "r2",    name: "Expert Iteration (R2)", sub: "search & distill SFT", cups: 68, n: 200, pct: 34.0, lo: 28, hi: 41, inv: "0.07%" },
-        { key: "grpo",  name: "ExIt R2 + Clean GRPO", sub: "zero-shot transfer", cups: 79, n: 200, pct: 39.5, lo: 33, hi: 46, inv: "0.04%" },
+        { key: "grpo",  name: "Expert Iteration + GRPO", sub: "zero-shot transfer", cups: 79, n: 200, pct: 39.5, lo: 33, hi: 46, inv: "0.04%" },
       ],
       paired: [
         { label: "Final vs Base", val: "+27.5% [+20.0%, +35.0%]", sub: "3.3× trophies · +0.96 matches/cup" },
@@ -31,7 +31,7 @@
         { key: "base",  name: "Base gpt-oss-20b", sub: "before training · T=0", cups: 23, n: 100, pct: 23.0, lo: 16, hi: 32, inv: "3.44%" },
         { key: "rules", name: "Hand-Written Rules AI", sub: "tactical baseline engine", cups: 31, n: 100, pct: 31.0, lo: 23, hi: 41, inv: "0.00%" },
         { key: "r2",    name: "Expert Iteration (R2)", sub: "search & distill SFT", cups: 50, n: 100, pct: 50.0, lo: 40, hi: 60, inv: "0.00%" },
-        { key: "grpo",  name: "ExIt R2 + Clean GRPO", sub: "114 confirmed RL groups", cups: 58, n: 100, pct: 58.0, lo: 48, hi: 67, inv: "0.00%" },
+        { key: "grpo",  name: "Expert Iteration + GRPO", sub: "114 confirmed RL groups", cups: 58, n: 100, pct: 58.0, lo: 48, hi: 67, inv: "0.00%" },
       ],
       paired: [
         { label: "Final vs Base", val: "+35.0% [+22.0%, +47.0%]", sub: "+0.81 matches/cup" },
@@ -44,7 +44,7 @@
         { key: "base",  name: "Base gpt-oss-20b", sub: "before training · T=0", cups: 19, n: 100, pct: 19.0, lo: 12, hi: 28, inv: "12.72%" },
         { key: "rules", name: "Hand-Written Rules AI", sub: "tactical baseline engine", cups: 19, n: 100, pct: 19.0, lo: 12, hi: 28, inv: "0.00%" },
         { key: "r2",    name: "Expert Iteration (R2)", sub: "search & distill SFT", cups: 40, n: 100, pct: 40.0, lo: 31, hi: 50, inv: "0.00%" },
-        { key: "grpo",  name: "ExIt R2 + Clean GRPO", sub: "stat. sig. RL gain", cups: 53, n: 100, pct: 53.0, lo: 43, hi: 62, inv: "0.01%" },
+        { key: "grpo",  name: "Expert Iteration + GRPO", sub: "stat. sig. RL gain", cups: 53, n: 100, pct: 53.0, lo: 43, hi: 62, inv: "0.01%" },
       ],
       paired: [
         { label: "Final vs Base", val: "+34.0% [+22.0%, +45.0%]", sub: "+1.02 matches/cup" },
@@ -57,7 +57,7 @@
         { key: "base",  name: "Base gpt-oss-20b", sub: "before training · T=0", cups: 5,  n: 100, pct: 5.0,  lo: 2,  hi: 11, inv: "7.30%" },
         { key: "rules", name: "Hand-Written Rules AI", sub: "tactical baseline engine", cups: 18, n: 100, pct: 18.0, lo: 12, hi: 27, inv: "0.00%" },
         { key: "r2",    name: "Expert Iteration (R2)", sub: "search & distill SFT", cups: 28, n: 100, pct: 28.0, lo: 20, hi: 38, inv: "0.14%" },
-        { key: "grpo",  name: "ExIt R2 + Clean GRPO", sub: "higher match rate, half invalid", cups: 26, n: 100, pct: 26.0, lo: 18, hi: 35, inv: "0.06%" },
+        { key: "grpo",  name: "Expert Iteration + GRPO", sub: "higher match rate, half invalid", cups: 26, n: 100, pct: 26.0, lo: 18, hi: 35, inv: "0.06%" },
       ],
       paired: [
         { label: "Final vs Base", val: "+21.0% [+12.0%, +30.0%]", sub: "+0.89 matches/cup" },
@@ -137,7 +137,7 @@
 
   // Tactical Restraint
   function miniBlock(title, vals, colors, maxV) {
-    const labels = ["Base", "ExIt2", "Final"];
+    const labels = ["Base", "SFT", "Final"];
     return `
       <div class="mini-metric">
         <div class="mini-metric-head"><span>${title}</span><span>${vals[1]}% &rarr; ${vals[2]}%</span></div>
@@ -167,10 +167,10 @@
     ["All 300 World Cups", "Base gpt-oss-20b", "47/300 (15.7% [12-20%])", "704/1200 (58.7%)", "7.82%", "—", "—", false],
     ["All 300 World Cups", "Hand-Written Rules AI", "68/300 (22.7% [18-28%])", "751/1222 (61.5%)", "0.00%", "—", "—", false],
     ["All 300 World Cups", "Expert Iteration (R2)", "118/300 (39.3% [34-45%])", "943/1316 (71.7%)", "0.05%", "+23.7% [+17.7, +29.7]", "+16.7% [+10.0, +23.3]", false],
-    ["All 300 World Cups", "ExIt R2 + Clean GRPO", "137/300 (45.7% [40-51%])", "976/1330 (73.4%)", "0.02%", "+30.0% [+23.7, +36.3]", "+23.0% [+16.3, +29.3]", true],
-    ["India · seen (100)", "ExIt R2 + Clean GRPO", "58/100 (58.0% [48-67%])", "373/461 (80.9%)", "0.00%", "+35.0% [+22.0, +47.0]", "+27.0% [+15.0, +39.0]", true],
-    ["Australia · unseen (100)", "ExIt R2 + Clean GRPO", "53/100 (53.0% [43-62%])", "355/461 (77.0%)", "0.01%", "+34.0% [+22.0, +45.0]", "+34.0% [+23.0, +45.0]", true],
-    ["South Africa · unseen (100)", "ExIt R2 + Clean GRPO", "26/100 (26.0% [18-35%])", "248/408 (60.8%)", "0.06%", "+21.0% [+12.0, +30.0]", "+8.0% [-3.0, +19.0]", true],
+    ["All 300 World Cups", "Expert Iteration + GRPO", "137/300 (45.7% [40-51%])", "976/1330 (73.4%)", "0.02%", "+30.0% [+23.7, +36.3]", "+23.0% [+16.3, +29.3]", true],
+    ["India · seen (100)", "Expert Iteration + GRPO", "58/100 (58.0% [48-67%])", "373/461 (80.9%)", "0.00%", "+35.0% [+22.0, +47.0]", "+27.0% [+15.0, +39.0]", true],
+    ["Australia · unseen (100)", "Expert Iteration + GRPO", "53/100 (53.0% [43-62%])", "355/461 (77.0%)", "0.01%", "+34.0% [+22.0, +45.0]", "+34.0% [+23.0, +45.0]", true],
+    ["South Africa · unseen (100)", "Expert Iteration + GRPO", "26/100 (26.0% [18-35%])", "248/408 (60.8%)", "0.06%", "+21.0% [+12.0, +30.0]", "+8.0% [-3.0, +19.0]", true],
   ];
   document.getElementById("fullTableBody").innerHTML = fullRows.map(r => `
     <tr class="${r[7] ? "row-win" : ""}">
@@ -533,7 +533,7 @@
     const caps = [
       { key: "base",  cls: "base",  title: "Base gpt-oss-20b" },
       { key: "rules", cls: "rules", title: "Hand-Written Rules AI" },
-      { key: "grpo",  cls: "grpo",  title: "Trained Captain (ExIt + GRPO)" },
+      { key: "grpo",  cls: "grpo",  title: "Trained Captain (Final)" },
     ];
     document.getElementById("replayCompare").innerHTML = caps.map(c => {
       const data = match.captains[c.key];
